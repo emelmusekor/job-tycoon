@@ -11,7 +11,7 @@
     goalGood: '제대로 마친 일 {n}건', goalCert: '자격 시험 하나 합격', examNext: '시험을 준비할 차례입니다.', examLv: '자격을 따며 숙련이 크게 올랐습니다',
     keepReq: '같은 부서들과 이어 가는 평판', keepCrew: '같은 조와 이어 가는 사이',
     endReqHigh: '의뢰 부서들은 마지막 해에도 이름을 대고 시료를 맡겼습니다.', endReqLow: '마지막 몇 해는 다시 찍어 달라는 요청이 잦았습니다.',
-    endRest1: '한 해는 일을 쉬어 가며 몸을 돌봤습니다.', endRestN: '{n}번 일을 쉬어 가며 여기까지 왔습니다.',
+    endRest1: '한 해는 일을 쉬어 가며 몸을 돌봤습니다.', endRestN: '일을 {n}번 쉬어 가며 여기까지 왔습니다.',
     endGoalsHigh: '해마다 세운 목표를 거의 다 이루었습니다.', endGoalsLow: '해마다 세운 목표는 자주 다음 해로 밀렸습니다.'
   }), B = Object.assign({}, D.BAL, { stages: [0, 40, 110, 220, 370, 560] }), ST = D.STAGES;
   function lv(S) { var v = S.res.skill, s = 1; B.stages.forEach(function (x, i) { if (v >= x) s = i + 1; }); return s; }
@@ -64,10 +64,11 @@
     STAGES: ST,
     SKIP: function (a, b) { var s = D.SKIPS.filter(function (x) { return x.from === a.year && x.to === b.year; })[0]; return s ? s.text : ''; },
     BAL: {
-      weekMs: B.weekMs, regen: 2.4, vacRegen: 0, stageRegen: B.stageRegen, taskDue: B.taskDue,
+      weekMs: B.weekMs, regen: 2.4, vacRegen: 0, stageRegen: B.stageRegen, taskDue: 6,
       pendingStress: B.pendingStress * 1.5, rates: (function () { var r = {}; Object.keys(B.rates).forEach(function (k) { r[k] = B.rates[k] * 0.8; }); return r; })(), monthBusy: B.monthBusy, overlapFrom: 4, overlapRate: 0.15,
-      sickWeeks: 3, sickHp: 50, sickRegen: 14, leaveHp: B.leaveHp, leaveTo: 'year', yearHp: 75, firstBusy: 0.75,
-      missMul: 2, cardMul: 0.85, slots: 3, tutFx: { hp: -3, skill: 2 },
+      sickWeeks: 3, sickHp: 50, sickRegen: 14, leaveHp: B.leaveHp, leaveTo: 'year', yearHp: 75, firstBusy: 1.4,
+      rateMul: 0.45, rateCap: 0.3, pileAt: 2, overStress: 0, overSteps: [8, 14, 20, 26], drift: { ids: ['req', 'crew'], to: 60, rate: 0.03 },
+      missMul: 1.5, cardMul: 1.05, slots: 3, tutFx: { hp: -3, skill: 2 },
       low: [{ res: 'req', below: B.lowReqAt, task: 'redo', add: B.lowReqRate }, { res: 'crew', below: B.lowCrewAt, task: 'handover', add: B.lowReqRate }]
     },
     TASKS: D.TASKS,
@@ -238,6 +239,15 @@
   };
   function gl(text, cur, target) { return { text: text, cur: cur, target: target }; }
   function good(S) { return S.yr.good; }
+  /* 신뢰가 바닥에 닿으면 오는 면담(한 해 한 번씩) */
+  P.LOW = [
+    { res: 'req', below: 20, title: '의뢰 부서의 항의 메일',
+      text: '의뢰 부서 파트장이 분석 일정이 계속 밀린다고 메일을 보냈습니다. 그룹장님도 참조로 들어가 있습니다.',
+      choices: [{ label: '밀린 시료를 야간에 몰아서 찍는다', fx: { hp: -8, req: 20 } }, { label: '일정표를 공유하고 우선순위를 다시 정한다', fx: { hp: -3, req: 10 } }] },
+    { res: 'crew', below: 20, title: '조원들과의 면담',
+      text: '조장님이 조원들과 한번 이야기해 보라고 합니다. 인수인계가 자꾸 빠진다는 말이 나왔습니다.',
+      choices: [{ label: '퇴근 뒤 조원들과 밥을 먹으며 이야기한다', fx: { hp: -5, crew: 18 } }, { label: '인수인계 양식을 같이 고친다', fx: { hp: -3, crew: 10 } }] }
+  ];
   P.GOALS = {
     y1: gl(T.req + ' 60', function (S) { return S.res.req; }, 60),
     y2: gl(T.skill + ' 2' + T.stage, lv, 2),

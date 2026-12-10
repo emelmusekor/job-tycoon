@@ -5,7 +5,7 @@
   var isNode = typeof module !== 'undefined' && module.exports;
   if (!D && isNode) { D = require('./data.js'); root.FP_DATA = D; require('./data_late.js'); }
   if (!K && isNode) K = require('../engine/packkit.js');
-  var T = Object.assign({}, K.T, D.T), B = Object.assign({}, D.BAL, { stages: [0, 40, 100, 180, 290, 430] }), ST = D.STAGES;
+  var T = Object.assign({}, K.T, D.T), B = Object.assign({}, D.BAL, { stages: [0, 36, 90, 160, 255, 370] }), ST = D.STAGES;
   function find(a, id) { for (var i = 0; i < a.length; i++) if (a[i].id === id) return a[i]; return null; }
   function sidx(id) { return K.stageIndex(ST, id); }
 
@@ -85,10 +85,12 @@
     STAGES: ST,
     SKIP: function (a, b) { return b.skip || ''; },
     BAL: {
-      weekMs: B.weekMs, regen: B.schoolRegen, vacRegen: B.vacRegen, stageRegen: B.stageRegen, taskDue: B.taskDue,
+      weekMs: B.weekMs, regen: B.schoolRegen, vacRegen: B.vacRegen, stageRegen: B.stageRegen, taskDue: 6,
       pendingStress: B.pendingStress * 1.2, rates: B.rates, monthBusy: B.monthBusy, overlapFrom: 4, overlapRate: 0.15,
-      sickWeeks: 3, sickHp: 50, sickRegen: 12, leaveHp: B.leaveHp, leaveTo: 'year', yearHp: 75, firstBusy: 0.75,
-      missMul: 2, cardMul: 0.55, slots: 3, tutFx: { hp: -3, skill: 2 },
+      sickWeeks: 3, sickHp: 50, sickRegen: 12, leaveHp: B.leaveHp, leaveTo: 'year', yearHp: 75, firstBusy: 1.4,
+      // 사람 속도(1× 한 주 2.5초)에 맞춘 값: 일은 한 주 0.32개 안팎, 한 주에 하나까지, 마감 지난 일은 처리할 때까지 매주 무겁다
+      rateMul: 0.4, rateCap: 0.32, pileAt: 2, overStress: 0, overSteps: [8, 14, 20, 26], drift: { ids: ['kid', 'par', 'staff'], to: 60, rate: 0.03 },
+      missMul: 1.5, cardMul: 0.9, slots: 3, tutFx: { hp: -3, skill: 2 },
       low: [{ res: 'kid', below: B.chaosAt, task: 'guide', add: B.chaosRate }, { res: 'par', below: B.complainAt, task: 'parent', add: B.chaosRate }]
     },
     TASKS: D.TASKS,
@@ -294,16 +296,25 @@
   /* 해마다 하나씩, 숫자로 확인되는 목표 */
   function gl(text, cur, target) { return { text: text, cur: cur, target: target }; }
   function good(S) { return S.yr.good; }
+  /* 신뢰가 바닥에 닿으면 오는 면담(한 해 한 번씩) */
+  P.LOW = [
+    { res: 'kid', below: 20, tag: T.kid, title: '아이들과 멀어진 교실',
+      text: '요즘 아이들이 먼저 말을 걸지 않습니다. 쉬는 시간에도 교실이 조용합니다. 학년 부장님이 한번 이야기해 보자고 합니다.',
+      choices: [{ label: '방과 후에 아이들과 한 명씩 이야기를 나눈다', fx: { hp: -8, kid: 18 } }, { label: '이번 주에 학급 놀이 시간을 하루 만든다', fx: { hp: -4, kid: 10 } }] },
+    { res: 'par', below: 20, tag: T.par, title: '학부모 상담을 따로 잡자는 연락',
+      text: '교감 선생님이 학부모 민원이 이어진다고 알려 주셨습니다. 상담 주간을 따로 잡아 보자고 하십니다.',
+      choices: [{ label: '저녁 상담 주간을 연다', fx: { hp: -8, par: 18 } }, { label: '알림장에 한 주 소식을 꼬박꼬박 적는다', fx: { hp: -3, par: 9 } }] }
+  ];
   P.GOALS = {
-    y1: gl(T.kid + ' 60', function (S) { return S.res.kid; }, 60),
+    y1: gl(T.kid + ' 56', function (S) { return S.res.kid; }, 56),
     y2: gl(T.par + ' 60', function (S) { return S.res.par; }, 60),
-    y3: gl(T.goalGood.replace('{n}', 14), good, 14),
+    y3: gl(T.goalGood.replace('{n}', 9), good, 9),
     y4: gl(T.skill + ' 3' + T.stage, lv, 3),
     y5: gl(T.kid + ' 62', function (S) { return S.res.kid; }, 62),
     y8: gl((T.staff || '교직원 신뢰') + ' 60', function (S) { return S.res.staff; }, 60),
     y11: gl(T.skill + ' 4' + T.stage, lv, 4),
     y15: gl(T.par + ' 64', function (S) { return S.res.par; }, 64),
-    y20: gl(T.goalGood.replace('{n}', 18), good, 18),
+    y20: gl(T.goalGood.replace('{n}', 11), good, 11),
     y25: gl(T.skill + ' 5' + T.stage, lv, 5),
     y30: gl(T.kid + ' 68', function (S) { return S.res.kid; }, 68),
     last: gl(T.skill + ' 6' + T.stage, lv, 6)

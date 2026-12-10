@@ -31,7 +31,7 @@
 <script src="scene.js"></script>
 <script src="../engine/main.js"></script>
 <script>
-JOB.run({ mount: document.getElementById('root'), pack: TEM_PACK, scene: TEM_SCENE, home: '../index.html' });
+JOB.boot({ pack: 'TEM_PACK', scene: 'TEM_SCENE', home: '../index.html', src: [['TEM_DATA','data.js'],['TEM_PACK','pack.js'],['TEM_SCENE','scene.js']] });
 </script>
 </body>
 </html>

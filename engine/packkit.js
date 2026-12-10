@@ -52,10 +52,26 @@
     return parts.filter(function (x) { return !NOPE.test(x); }).join(' ');
   };
   /* 을/를 */
+  /* 받침에 맞는 조사: K.josa('학위 뒤 1년', '으로') → '학위 뒤 1년으로'. 숫자로 끝나면 읽는 소리로 판단 */
+  var NUMJ = { '0': 1, '1': 8, '2': 0, '3': 1, '4': 0, '5': 0, '6': 1, '7': 8, '8': 8, '9': 0 }; // 0 없음, 1 있음, 8 ㄹ
+  function jong(w) {
+    w = String(w).replace(/[\s)\]'"」』.]+$/, '');
+    var ch = w.charAt(w.length - 1), c = w.charCodeAt(w.length - 1);
+    if (c >= 0xAC00 && c <= 0xD7A3) { var j = (c - 0xAC00) % 28; return j === 0 ? 0 : j === 8 ? 8 : 1; }
+    if (/[0-9]/.test(ch)) return NUMJ[ch];
+    return 0;
+  }
+  K.jong = jong;
+  K.josa = function (w, j) {
+    var t = jong(w), pair = { '을': ['을', '를'], '를': ['을', '를'], '이': ['이', '가'], '가': ['이', '가'], '은': ['은', '는'], '는': ['은', '는'], '과': ['과', '와'], '와': ['과', '와'], '으로': ['으로', '로'], '로': ['으로', '로'], '이다': ['이다', '다'] }[j];
+    if (!pair) return w + j;
+    if (pair[0] === '으로') return w + (t === 1 ? '으로' : '로');
+    return w + (t ? pair[0] : pair[1]);
+  };
   K.eul = function (w) { var c = String(w).charCodeAt(String(w).length - 1); if (c < 0xAC00 || c > 0xD7A3) return /[0-9]$/.test(w) ? (/[136780]$/.test(w) ? '을' : '를') : '를'; return (c - 0xAC00) % 28 ? '을' : '를'; };
   /* 세 모드가 같이 쓰는 화면 낱말(모드 data 의 T 가 같은 키를 가지면 그쪽이 이김) */
   K.T = {
-    goalHead: '올해 목표', goalOk: '이룸', goalFail: '못 이룸', goalDone: '올해 목표를 이루었습니다', goalBonus: '노하우 한 장을 더 얻었습니다',
+    tutDone: '마쳤습니다', goalHead: '올해 목표', goalOk: '이룸', goalFail: '못 이룸', goalDone: '올해 목표를 이루었습니다', goalBonus: '노하우 한 장을 더 얻었습니다',
     lateTask: '빨리 넘긴 일이 더 큰 일이 되어 돌아왔습니다.', laterWord: '나중에', bigTag: '다시 온 일',
     goodHint: '체력이 더 들고 신뢰나 실력이 오릅니다.', quickHint: '체력이 덜 들지만 오르는 것이 없고, 가끔 더 큰 일이 되어 돌아옵니다.',
     from: '에서 ', to: '로', slots: '칸', locked: '잠김', needNow: '지금', grade: '등급', goalsSum: '이룬 목표', yearWord: '해'

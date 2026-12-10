@@ -6,9 +6,15 @@
     restart: '새로 시작', toTitle: '처음 화면', week: '주', confirmNew: '지금 판을 지우고 새로 시작합니다', sickNow: '쉬는 중', more2: '그 밖에',
     timeline: '걸어온 길', records: '쌓인 기록', skipYears: '해가 지났습니다', perWeek: '주마다', none: '없음',
     goalHead: '올해 목표', goalOk: '이룸', goalFail: '못 이룸', slots: '고른 칸', locked: '잠김', need: '필요', now: '지금', grade: '목표 달성',
-    done: '마쳤습니다', from: '에서', to: '로' };
+    done: '마쳤습니다', from: '에서', to: '로', slow: '일이 오면 1×로', nearLimit: '한계가 가깝습니다' };
   var P, DEF, S, host, speed = 1, acc = 0, last = 0, sheet = null, pickBuf = null, sel = null, opts = {};
   var C = root.FPCore;
+  // 소리 파일이 불리지 않아도 게임은 멈추지 않는다.
+  if (!root.SFX) root.SFX = { on: false, play: function () {}, set: function () {} };
+  var SFX = root.SFX;
+  // 1×에서 한 주 2.5초(한 해 약 2분). 모드 묶음의 weekMs 보다 이것이 우선한다.
+  var WEEK_MS = { 1: 2500, 3: 800, 8: 300 };
+  function slowOn() { try { return localStorage.getItem('jobtycoon.slow') !== '0'; } catch (e) { return true; } }
   var $ = function (id) { return document.getElementById(id); };
   function esc(s) { return UI.esc(s == null ? '' : s); }
   function ic(n) { return ICONS.names.indexOf(n) >= 0 ? n : 'star'; }
@@ -17,7 +23,8 @@
   function load() { try { var s = JSON.parse(localStorage.getItem(P.save) || 'null'); return s && s.v === 2 ? s : null; } catch (e) { return null; } }
   function records() { try { return JSON.parse(localStorage.getItem('jobtycoon.records') || '[]'); } catch (e) { return []; } }
   function T(k) { return P.T[k] || ''; }
-  function eul(w) { var c = String(w).charCodeAt(String(w).length - 1); return c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? '을' : '를'; }
+  function josa(w, j) { return root.PACKKIT ? PACKKIT.josa(w, j) : w + j; }
+  function eul(w) { return josa(w, '을').slice(String(w).length); }
   function yTitle(st) { return P.yearTitle ? P.yearTitle(st) : st.name; }
   function yLabel(y, st) { return P.yearLabel ? P.yearLabel(y) : (st ? st.name : y + T('year')); }
   function cl(t) { return t && root.PACKKIT ? PACKKIT.clean(t) : t; }
@@ -79,7 +86,7 @@
       if (q) { if (!sheet && $('full').className.indexOf('on') < 0 && (!openKind || openKind !== q.kind + (q.id || '') + S.queue.length)) showQueue(); }
       else if (!S.ended && !sheet && speed > 0 && !C.tutOn(P, S)) {
         acc += dt;
-        var ms = (P.BAL.weekMs || { 1: 1200, 3: 400, 8: 150 })[speed] || 1200;
+        var ms = (WEEK_MS[speed] || WEEK_MS[1]) * (C.isVac(P, S.w) && !S.tasks.length ? 0.4 : 1); // 일이 없는 방학 주는 빨리 지나간다
         if (acc >= ms) { acc = 0; step(); }
       }
     }
@@ -87,12 +94,20 @@
     host.frame();
     requestAnimationFrame(loop);
   }
-  var openKind = null;
+  var openKind = null, shownAt = 0, shook = {}, hpFlash = 0, limUntil = 0;
   function step() {
-    var hp0 = S.res[C.hpId(P)], n0 = S.news.length && S.news[0];
+    var hp0 = S.res[C.hpId(P)], n0 = S.news.length && S.news[0], tid0 = S.tid;
     C.tick(P, S);
+    // 빨리 감기 중에 새 일이나 창이 오면 1×로 돌아온다
+    if (speed > 1 && slowOn() && (S.tid !== tid0 || S.queue.length)) { speed = 1; acc = 0; }
     var hp1 = S.res[C.hpId(P)];
     if (hp1 - hp0 <= -5) UI.float(C.hpId(P), hp1 - hp0);
+    if (hp1 - hp0 <= -8) hpFlash = performance.now() + 900; // 빠르게 줄면 체력 막대가 붉게 깜빡인다
+    if (S.tasks.some(function (t) { return t.flash; })) SFX.play('bad');
+    if (hp1 < 25 && hp1 > 0 && !S.yr.lowWarn) { // 한계가 가까우면 한 번 1×로 돌아오고 알린다
+      S.yr.lowWarn = 1; speed = 1; acc = 0; limUntil = performance.now() + 5000;
+      S.news.unshift({ d: C.dateText(P, S), t: E.nearLimit, c: 'warn' }); SFX.play('bad');
+    }
     if (S.news[0] !== n0 && S.news[0] && S.news[0].c === 'bad') SFX.play('bad');
     syncScene();
     render(); goalHit();
@@ -144,6 +159,9 @@
     }).map(function (s) { s.icon = ic(s.icon); return s; });
     var when = S ? whenText() : { text: P.TITLE.title };
     UI.top(when, stats, speed);
+    var hpEl = document.querySelector('#stats .stat.hp');
+    if (hpEl && performance.now() < hpFlash) hpEl.classList.add('flash');
+    if (hpEl && performance.now() < limUntil) hpEl.insertAdjacentHTML('beforeend', '<em class="lim">' + esc(E.nearLimit) + '</em>');
     // 위 띠가 두 줄로 넘치면 이름을 접고 아이콘과 숫자만 남긴다(모바일 제외)
     var tp = $('top'); tp.classList.remove('compact');
     if (innerWidth > 600 && tp.scrollHeight > 52) tp.classList.add('compact');
@@ -173,7 +191,7 @@
     var g = C.goalNow(P, S);
     if (g && !C.tutOn(P, S)) {
       var pct = Math.max(0, Math.min(1, g.cur / g.target));
-      nodes.push(UI.card({ head: E.goalHead, html: '<p class="goal' + (g.state === 'ok' ? ' ok' : '') + '">' + esc(g.text) + (g.state === 'ok' ? ' · ' + E.goalOk : '') + '</p><div class="gbar"><i style="width:' + Math.round(pct * 100) + '%"></i><span>' + Math.round(Math.min(g.cur, g.target)) + ' / ' + g.target + '</span></div>' }));
+      nodes.push(UI.card({ head: E.goalHead, html: '<p class="goal' + (g.state === 'ok' ? ' ok' : '') + '">' + esc(g.text) + (g.state === 'ok' ? ' · ' + E.goalOk : '') + '</p><div class="gbar"><i style="width:' + (g.state === 'ok' ? 100 : Math.round(pct * 100)) + '%"></i>' + (g.state === 'ok' ? '' : '<span>' + Math.round(Math.min(g.cur, g.target)) + ' / ' + g.target + '</span>') + '</div>' }));
     }
     if (S.sick) nodes.push(UI.card({ head: E.sickNow, what: S.sick + E.week }));
     if (S.cards.length) {
@@ -184,9 +202,10 @@
     ts.slice(0, 6).forEach(function (t) {
       var K = P.TASKS[t.k];
       var node = UI.task({ id: t.id, icon: ic(K.icon), kind: (t.big ? T('bigTag') + ' · ' : '') + K.name, title: t.title, left: Math.max(0, (t.left + 1) / (t.due + 1)),
-        weeks: t.left > 0 ? t.left + T('weeksLeft') : T('overdue'), good: T('taskGood'), quick: T('taskQuick'),
+        weeks: t.over ? T('overdue') : Math.max(1, t.left + 1) + T('weeksLeft'), good: T('taskGood'), quick: T('taskQuick'),
         goodCost: '−' + Math.abs(C.taskCost(P, S, t, 'good')), quickCost: '−' + Math.abs(C.taskCost(P, S, t, 'quick')) });
       if (t.big) node.classList.add('big');
+      if (t.over) { node.classList.add('over'); if (!shook[t.id]) { shook[t.id] = 1; node.classList.add('shake'); } }
       if (!S.fired.hint && nodes.filter(function (n) { return n.classList && n.classList.contains('task'); }).length === 0) {
         node.insertAdjacentHTML('beforeend', '<p class="hint"><b>' + esc(T('taskGood')) + '</b> ' + esc(T('goodHint')) + '<br><b>' + esc(T('taskQuick')) + '</b> ' + esc(T('quickHint')) + '</p>');
         node.classList.add('hinted');
@@ -233,7 +252,7 @@
   function showQueue() {
     var q = C.head(S); if (!q) return;
     openKind = q.kind + (q.id || '') + S.queue.length;
-    sel = null;
+    sel = null; shownAt = performance.now();
     var fn = VIEWS[q.kind] || VIEWS.choice;
     fn(q);
   }
@@ -338,7 +357,7 @@
     if (pages.length > 8) pages = pages.slice(0, 3).concat(pages.slice(-5));
     $('full').className = 'on';
     $('full').innerHTML = '<div class="skipbox"><div class="cal"><div class="ring"></div><div class="pg" id="calpg">' + esc(yLabel(a, info.from)) + '</div></div>' +
-      '<div class="sk"><div class="arrow">' + esc(yTitle(info.from)) + E.from + '<br><b>' + esc(yTitle(info.to)) + '</b>' + E.to + '</div>' +
+      '<div class="sk"><div class="arrow">' + esc(yTitle(info.from)) + E.from + '<br><b>' + esc(yTitle(info.to)) + '</b>' + josa(yTitle(info.to), '로').slice(yTitle(info.to).length) + '</div>' +
       (info.text ? '<p>' + esc(info.text) + '</p>' : '') +
       (lines.length ? '<div class="rows">' + lines.slice(0, 5).map(function (l) { return '<div><span>' + esc(l[0]) + '</span><b>' + esc(l[1]) + '</b></div>'; }).join('') + '</div>' : '') +
       '<p class="goal">' + esc(info.to.goal || '') + '</p><button class="btn" data-skip="go">' + esc(T('skipGo') || T('next')) + '</button></div></div>';
@@ -389,7 +408,7 @@
     var gc = C.goalCount(P, S), stars = gc.all ? Math.round(gc.ok / gc.all * 5) : 0;
     $('full').innerHTML = '<div class="endbox panel"><div class="hd">' + esc(info.head) + '</div>' +
       '<div class="ttl">' + esc(ttl) + '</div>' +
-      '<div class="grade" title="' + gc.ok + ' / ' + gc.all + '">' + '★★★★★'.slice(0, stars) + '<s>' + '★★★★★'.slice(0, 5 - stars) + '</s><span>' + E.grade + ' ' + gc.ok + ' / ' + gc.all + '</span></div>' +
+      '<div class="grade" title="' + gc.ok + ' / ' + gc.all + '">' + (stars ? '★★★★★'.slice(0, stars) + '<s>' + '★★★★★'.slice(0, 5 - stars) + '</s>' : '') + '<span>' + E.grade + ' ' + gc.ok + ' / ' + gc.all + '</span></div>' +
       (path ? '<div class="pathn">' + icon(path.icon) + esc(path.name) + '</div>' : '') +
       (info.text ? '<p>' + esc(info.text) + '</p>' : '') + ((info.lines || []).length ? '<p class="more">' + info.lines.map(esc).join(' ') + '</p>' : '') +
       '<div class="sec">' + E.timeline + '</div>' + tl +
@@ -423,6 +442,7 @@
       html = P.BOOK.map(function (b) { return '<details><summary>' + esc(b.title) + '</summary><p>' + esc(b.body) + '</p></details>'; }).join('');
     } else if (id === 'more') {
       html = '<div class="morebox"><button class="btn dark" data-more="sound">' + E.sound + ' · ' + (SFX.on ? E.on : E.off) + '</button>' +
+        '<button class="btn dark" data-more="slow">' + E.slow + ' · ' + (slowOn() ? E.on : E.off) + '</button>' +
         '<button class="btn dark" data-more="title">' + E.toTitle + '</button>' +
         '<a class="btn dark" href="' + (opts.home || '../index.html') + '">' + E.home + '</a></div>';
     }
@@ -443,11 +463,14 @@
       if (d.nav) return openSheet(d.nav);
       if (d.sheet) { sheet = null; UI.dialog(null); top(); return; }
       if (d.more === 'sound') { SFX.set(!SFX.on); sheet = null; openSheet('more'); return; }
+      if (d.more === 'slow') { try { localStorage.setItem('jobtycoon.slow', slowOn() ? '0' : '1'); } catch (e) {} sheet = null; openSheet('more'); return; }
       if (d.more === 'title') { sheet = null; UI.dialog(null); save(); title(); return; }
       if (d.act === 'tut') return doTut();
       if (d.task) return doTask(+d.task, d.mode);
       if (!S) return;
       var q = C.head(S);
+      // 창이 뜬 직후 0.6초는 누름을 받지 않는다(할 일을 누르던 손이 잘못 고르지 않게)
+      if (d.choice !== undefined && q && !sheet && performance.now() - shownAt < 600) return;
       if (d.choice !== undefined && q && !sheet) {
         if (q.kind === 'collapse') return answer(+d.choice === 0 ? 'sick' : 'leave');
         return answer(+d.choice);
@@ -470,5 +493,23 @@
     });
   }
 
-  root.JOB = { run: run, get S() { return S; }, get P() { return P; }, step: function () { step(); }, host: function () { return host; } };
+  /* 장면·묶음 스크립트가 다 불린 뒤에 시작한다. 빠진 것이 있으면 다시 불러 본다. */
+  function boot(o) {
+    var tries = 0;
+    function ready() { return root[o.pack] && root[o.scene]; }
+    function go() {
+      if (ready()) return run({ mount: o.mount || document.getElementById('root'), pack: root[o.pack], scene: root[o.scene], home: o.home, sceneOpt: o.sceneOpt });
+      if (tries++ > 5) return;
+      // 빠진 것만, 앞에서부터 차례로 다시 불러온다(묶음은 자료 뒤에)
+      var miss = (o.src || []).filter(function (f) { return !root[f[0]]; });
+      (function next(i) {
+        if (i >= miss.length) return setTimeout(go, 200);
+        var s = document.createElement('script'); s.src = miss[i][1] + '?r=' + tries;
+        s.onload = s.onerror = function () { next(i + 1); };
+        document.body.appendChild(s);
+      })(0);
+    }
+    if (document.readyState === 'complete') go(); else addEventListener('load', go);
+  }
+  root.JOB = { run: run, boot: boot, get S() { return S; }, get P() { return P; }, step: function () { step(); }, host: function () { return host; } };
 })(typeof window !== 'undefined' ? window : globalThis);

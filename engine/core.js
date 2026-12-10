@@ -79,6 +79,7 @@
     return S;
   }
   function yearOpen(P, S, first) {
+    S.calm = 0;
     S.w = 0; S.sickUsed = false; S.cards = []; S.cardsKey = null; S.later = []; S.openLines = [];
     S.yr = { good: 0, quick: 0, miss: 0, hpSum: 0, n: 0, gain: {}, cards: [], start: copy(S.res), cnt0: copy(S.cnt), goal: null, col: 0 };
     var m = mods(P, S);
@@ -127,13 +128,14 @@
   function clampRes(P, id, v) { var r = find(P.RES, id); if (!r) return v; return clamp(v, r.min || 0, r.max || 1e9); }
 
   function news(P, S, t, c) {
+    if (!t) return;
     var st = P.STAGES[S.si];
     S.news.unshift({ d: dateText(P, S), t: t, c: c || '' });
     if (S.news.length > 40) S.news.length = 40;
   }
   function dateText(P, S) {
-    var st = P.STAGES[S.si], m = month(P, Math.min(S.w, WPY(P) - 1));
-    return (P.T.yearFmt ? P.T.yearFmt(st, S) : st.name) + ' · ' + m + (P.T.monthWord || '월') + ' ' + (S.w % P.CAL.wpm + 1) + (P.T.weekWord || '주');
+    var st = P.STAGES[S.si], w = Math.min(S.w, WPY(P) - 1), m = month(P, w); // 해 끝 창에서는 마지막 주로 보인다
+    return (P.T.yearFmt ? P.T.yearFmt(st, S) : st.name) + ' · ' + m + (P.T.monthWord || '월') + ' ' + (w % P.CAL.wpm + 1) + (P.T.weekWord || '주');
   }
 
   /* ---------- 효과 적용 ---------- */
@@ -142,7 +144,7 @@
     if (!fx) return out;
     Object.keys(fx).forEach(function (k) {
       var v = fx[k];
-      if (k === 'spawn') { [].concat(v).forEach(function (t) { spawn(P, S, t); }); return; }
+      if (k === 'spawn') { spawnList(P, S, [].concat(v)); return; }
       if (k === 'flag') { S.flags[v] = true; return; }
       if (typeof v !== 'number' || !v) return;
       if (isRes(P, k)) {
@@ -162,18 +164,42 @@
     if (!title) {
       // 한 화면에 같은 제목이 둘 뜨지 않게
       var busy = S.tasks.map(function (x) { return x.title; });
-      var free = t.titles.filter(function (x) { return busy.indexOf(x) < 0; });
+      S.lastTitle = S.lastTitle || {};
+      var free = t.titles.filter(function (x) { return busy.indexOf(x) < 0 && x !== S.lastTitle[type]; }); // 같은 종류에서 직전 제목은 다시 뽑지 않는다
       if (!free.length) return;
       title = pick(S, free);
     }
+    if (S.lastTitle) S.lastTitle[type] = title;
     S.tasks.push({ id: ++S.tid, k: type, title: title, due: due, left: due, big: big ? 1 : 0 });
+    if (S.dbg) { S.dbg.byW = S.dbg.byW || {}; S.dbg.byW[S.w] = (S.dbg.byW[S.w] || 0) + 1; }
+  }
+  /* 쓰러지면 손에 있던 일은 정리된다. 마감 지난 일은 신뢰를 깎고, 나머지는 동료가 맡되 신뢰가 조금 깎인다. 미뤄 둔 일도 사라진다. */
+  function clearHand(P, S) {
+    var hp = hpId(P);
+    S.tasks.forEach(function (t) {
+      var mf = copy(P.TASKS[t.k].miss || {}); delete mf[hp];
+      Object.keys(mf).forEach(function (k) { if (typeof mf[k] === 'number') mf[k] = r1(mf[k] * (t.over ? 1 : 0.3)); });
+      applyFx(P, S, mf);
+    });
+    S.tasks = [];
+    S.later = (S.later || []).filter(function (x) { return !x.k; });
+  }
+  /* 한꺼번에 오는 일은 두 주 간격으로 나눠 온다. 화면에 이미 셋 이상이면 하나도 바로 오지 않는다. */
+  function spawnList(P, S, list) {
+    // 이번 주에 이미 하나 왔거나 화면에 셋 이상이면 뒤로 미룬다. 미룬 일끼리도 같은 주에 겹치지 않는다.
+    list.forEach(function (k) {
+      var at = Math.max(0, (S.calm || 0) - S.w);
+      while (at < 12 && ((at === 0 && (S.tasks.length >= 3 || S.spw === S.w)) || S.later.some(function (x) { return x.k && x.at === S.w + at; }))) at++;
+      if (!at) { spawn(P, S, k); S.spw = S.w; } else S.later.push({ at: S.w + at, k: k, big: 0 });
+    });
   }
   /* 뒤에 오는 일: 빨리 넘긴 일의 뒤탈, 고른 선택의 늦은 대가 */
   function runLater(P, S) {
     var keep = [];
     (S.later || []).forEach(function (x) {
       if (x.at > S.w) { keep.push(x); return; }
-      if (x.k) spawn(P, S, x.k, null, true);
+      if (x.k && (S.tasks.length >= 3 || S.spw === S.w || S.w < (S.calm || 0))) { x.at = S.w + 1; keep.push(x); return; } // 화면이 차 있으면 한 주 뒤로
+      if (x.k) { spawn(P, S, x.k, null, x.big !== 0); S.spw = S.w; }
       if (x.fx) applyFx(P, S, x.fx);
       if (x.flag) S.flags[x.flag] = true;
       if (x.news) news(P, S, x.news, 'bad');
@@ -185,7 +211,7 @@
   function goalNow(P, S) { var g = goalOf(P, S); if (!g) return null; var A = api(P, S); return { text: g.text, cur: g.cur(S, A), target: g.target, state: S.yr.goal }; }
   function goalCheck(P, S) {
     var g = goalOf(P, S); if (!g || S.yr.goal || S.ended || tutOn(P, S) || S.yr.rest) return;
-    if (g.cur(S, api(P, S)) < g.target) return;
+    if (Math.round(g.cur(S, api(P, S))) < g.target) return; // 화면에 보이는 반올림 값으로 판정
     S.yr.goal = 'ok';
     var R = P.GOAL_REWARD || { hp: 12 }, hit = { text: g.text, fx: applyFx(P, S, R) };
     var pool = P.KNOWHOW.filter(function (k) { return S.know.indexOf(k.id) < 0; });
@@ -204,6 +230,7 @@
       // 쉬는 동안에도 마감은 지나갑니다. 체력은 들지 않고 신뢰가 깎입니다.
       var kept = [];
       S.tasks.forEach(function (t) {
+        if (t.over) return;
         t.left--;
         if (t.left >= 0) { kept.push(t); return; }
         var mf = copy(P.TASKS[t.k].miss || {}); delete mf[hp];
@@ -212,7 +239,7 @@
         news(P, S, t.title + ' · ' + (P.T.missed || P.T.taskMissed || ''), 'bad');
       });
       S.tasks = kept;
-      if (!S.sick) { S.res[hp] = B.sickHp; news(P, S, P.T.backFromSick || '', 'good'); }
+      if (!S.sick) { S.res[hp] = B.sickHp; S.calm = S.w + 3; news(P, S, P.T.backFromSick || '', 'good'); } // 돌아온 뒤 두 주는 새 일이 오지 않는다
       return advance(P, S);
     }
     // 회복과 소모
@@ -220,10 +247,13 @@
     if (sh) regen = sh.regen + (m.shiftRegen[sh.id] || 0) + m.regen;
     regen += (B.stageRegen || 0) * (level(P, S) - 1);
     if (vac && P.hooks.vacFactor) regen *= P.hooks.vacFactor(S);
+    if ((B.overStress || B.overSteps) && S.tasks.some(function (t) { return t.over; })) regen *= 0.5; // 마감 지난 일이 있으면 쉬어도 덜 풀린다
     var cc = vac ? 0 : cardCost(P, S, S.cards);
     if (sh && cc > 0) cc *= Math.max(0.6, sh.cost);
-    var stress = 0; S.tasks.forEach(function (t) { stress += (B.pendingStress || 0) * (1 + (t.due - t.left) / 2); }); // 오래 묵힌 일일수록 더 무겁다
+    S.tasks.forEach(function (t) { t.flash = 0; });
+    var stress = 0; S.tasks.forEach(function (t) { if (t.over) { var st = B.overSteps || [B.overStress || 0]; stress += st[Math.min(t.overW || 0, st.length - 1)]; t.overW = (t.overW || 0) + 1; return; } var age = t.due - t.left; stress += (B.pendingStress || 0) * (1 + Math.pow(age, B.agePow || 1) / 2); }); // 마감 지난 일은 처리할 때까지 매주 무겁다 // 오래 묵힌 일일수록 더 무겁다
     S.res[hp] = clampRes(P, hp, S.res[hp] + regen - cc - stress);
+    if (S.dbg) { S.dbg.regen += regen; S.dbg.cc += cc; S.dbg.stress += stress; S.dbg.wk++; }
     // 카드와 길의 주마다 얻는 것
     if (!vac) {
       var g = {};
@@ -235,25 +265,35 @@
         S.yr.gain[k] = (S.yr.gain[k] || 0) + v;
       });
     }
+    // 신뢰는 오래 두면 가운데로 조금씩 돌아온다(바닥이나 천장에 몇 해씩 붙지 않게)
+    if (B.drift) B.drift.ids.forEach(function (k) { S.res[k] = clampRes(P, k, S.res[k] + (B.drift.to - S.res[k]) * B.drift.rate); });
     // 할 일 생김
     var busy = (B.monthBusy && B.monthBusy[month(P, w)]) || 1;
     if (S.si === 0) busy *= (B.firstBusy || 0.7); // 첫 해 둘째 반기는 천천히
     if (sh && sh.cost === 0) busy *= 0.3;
+    var ps = {}, sum = 0;
     Object.keys(B.rates).forEach(function (k) {
-      var p = B.rates[k] * busy * (m.rate[k] || 1);
-      (B.low || []).forEach(function (l) { if (l.task === k && S.res[l.res] < l.below) p += l.add; });
-      if (rnd(S) < p) spawn(P, S, k);
+      var p = B.rates[k] * busy * (m.rate[k] || 1) * (B.rateMul || 1);
+      (B.low || []).forEach(function (l) { if (l.task === k && S.res[l.res] < l.below) p += l.add * (B.rateMul || 1); });
+      ps[k] = p; sum += p;
     });
+    // 한 주에 생기는 일의 기대값에 윗선을 둔다(바쁜 달은 조금 더). 사람이 읽고 누를 틈을 남긴다.
+    var cap = (B.rateCap || 9) * Math.min(1.15, busy);
+    var sc = sum > cap ? cap / sum : 1;
+    if (S.tasks.filter(function (t) { return !t.over; }).length >= (B.pileAt || 99)) sc *= 0.4; // 이미 많이 쌓였으면 덜 온다(마감 지난 일은 세지 않음)
+    Object.keys(ps).forEach(function (k) { if ((S.spw === S.w && B.rateCap) || S.w < (S.calm || 0)) return; if (rnd(S) < ps[k] * sc) { spawn(P, S, k); S.spw = S.w; if (S.dbg) S.dbg.spawn++; } });
     // 마감
     runLater(P, S);
     S.tasks.forEach(function (t) { t.left--; });
     var keep = [];
     S.tasks.forEach(function (t) {
+      if (t.over) { if (t.left > -(B.overKeep || 8)) keep.push(t); return; }
       if (t.left < 0) {
+        if (B.overStress || B.overSteps) { t.over = 1; t.overW = 0; t.flash = 1; keep.push(t); }
         var T = P.TASKS[t.k], mf = copy(T.miss || {});
         if (t.big) Object.keys(mf).forEach(function (k) { if (typeof mf[k] === 'number') mf[k] = r1(mf[k] * 1.5); });
         if (B.missMul && typeof mf[hp] === 'number') mf[hp] = r1(mf[hp] * B.missMul);
-        applyFx(P, S, mf); S.yr.miss++;
+        applyFx(P, S, mf); S.yr.miss++; if (S.dbg) { S.dbg.miss += -(mf[hp] || 0); S.dbg.nmiss++; }
         news(P, S, t.title + ' · ' + (P.T.missed || P.T.taskMissed || ''), 'bad');
       } else keep.push(t);
     });
@@ -261,9 +301,10 @@
     S.yr.hpSum += S.res[hp]; S.yr.n++;
     // 정해진 주의 일들
     fireWeek(P, S);
+    lowCheck(P, S);
     if (P.hooks.week) P.hooks.week(S, api(P, S));
     goalCheck(P, S);
-    if (S.res[hp] <= 0 && !S.queue.some(function (q) { return q.kind === 'collapse'; })) S.queue.unshift({ kind: 'collapse' });
+    if (!S.sick && S.res[hp] <= 0 && !S.queue.some(function (q) { return q.kind === 'collapse'; })) S.queue.unshift({ kind: 'collapse' });
     return advance(P, S);
   }
   function advance(P, S) {
@@ -296,6 +337,15 @@
     if (!S.sick && cardsOpen(P, S, i)) S.queue.push({ kind: 'cards', sem: i, first: S.si === 0 && i === 1 && !S.fired.firstSem });
     if (S.si === 0 && i === 1) S.fired.firstSem = true;
   }
+  /* 신뢰가 바닥에 닿으면 그 자체가 사건이 된다(한 해 한 번씩) */
+  function lowCheck(P, S) {
+    if (S.yr.rest) return;
+    (P.LOW || []).forEach(function (l) {
+      if (S.res[l.res] >= l.below || S.yr['low:' + l.res]) return;
+      S.yr['low:' + l.res] = 1;
+      S.queue.push({ kind: 'low', id: l.res });
+    });
+  }
   function weekMatch(P, S, x) {
     if (x.week !== S.w) return false;
     if (x.stage !== undefined) return x.stage === P.STAGES[S.si].id || x.stage === S.si;
@@ -310,7 +360,7 @@
       if (S.fired['e:' + e.id] || !weekMatch(P, S, e) || (e.cond && !e.cond(S))) return;
       S.fired['e:' + e.id] = 1;
       if (e.choices) S.queue.push({ kind: 'event', id: e.id });
-      else { applyFx(P, S, e.fx); if (e.spawn) e.spawn.forEach(function (k) { spawn(P, S, k); }); if (e.flag) S.flags[e.flag] = true; news(P, S, e.text, 'event'); }
+      else { applyFx(P, S, e.fx); if (e.spawn) spawnList(P, S, e.spawn); if (e.flag) S.flags[e.flag] = true; news(P, S, e.text, 'event'); }
     });
     if (P.CROSS && st.id === P.CROSS.stage && !S.path && P.CROSS.week === S.w) S.queue.push({ kind: 'cross' });
     if (S.path && P.CROSS) {
@@ -327,7 +377,7 @@
       if (S.fired['w:' + e.id + ':' + S.si]) return;
       S.fired['w:' + e.id + ':' + S.si] = 1;
       if (e.p !== undefined && rnd(S) >= e.p) { if (e.okText) news(P, S, e.okText, 'good'); return; }
-      applyFx(P, S, e.fx); (e.spawn || []).forEach(function (k) { spawn(P, S, k); });
+      applyFx(P, S, e.fx); spawnList(P, S, e.spawn || []);
       news(P, S, (P.T.warnTag ? P.T.warnTag + ' · ' : '') + e.text, 'warn');
       S.lastWarn = e.id;
     });
@@ -349,6 +399,7 @@
     S.scene[t.scene || t.id] = 1;
     if (!auto) applyFx(P, S, P.BAL.tutFx || {});
     if (P.hooks.tut) P.hooks.tut(S, t, api(P, S));
+    if (!auto && t.name) news(P, S, t.name + (P.T.tutDone ? ' · ' + P.T.tutDone : ''), '');
     // 누른 만큼 달력이 넘어갑니다. 안내 중에는 할 일이 쌓이지 않고 딜레마만 옵니다.
     if (!auto) for (var w = w0; w < w1; w++) {
       (P.DILEMMAS || []).forEach(function (d) {
@@ -377,10 +428,11 @@
     S.tasks.splice(i, 1);
     var T = P.TASKS[t.k], fx = copy(T[mode]), m = mods(P, S), res = [];
     var risk = fx.risk; delete fx.risk;
+    if (t.over) { Object.keys(fx).forEach(function (k) { if (typeof fx[k] === 'number' && fx[k] > 0) delete fx[k]; }); risk = null; }
     fx.hp = taskCost(P, S, t, mode);
     if (hpId(P) !== 'hp') { fx[hpId(P)] = fx.hp; delete fx.hp; }
     if (mode === 'good' && m.goodBonus[t.k]) Object.keys(m.goodBonus[t.k]).forEach(function (k) { fx[k] = (fx[k] || 0) + m.goodBonus[t.k][k]; });
-    res = applyFx(P, S, fx);
+    res = applyFx(P, S, fx); if (S.dbg) { S.dbg.task += -(fx[hpId(P)] || 0); S.dbg.n++; if (t.big) S.dbg.big++; }
     S.yr[mode === 'good' ? 'good' : 'quick']++;
     var bad = null;
     if (risk && rnd(S) < risk.p * m.risk) {
@@ -394,7 +446,7 @@
     if (P.hooks.task) P.hooks.task(S, t, mode, api(P, S));
     if (mode === 'good' && t.big) applyFx(P, S, T.good && Object.keys(T.good).reduce(function (o, k) { if (k !== 'hp' && typeof T.good[k] === 'number' && T.good[k] > 0) o[k] = T.good[k] * 0.5; return o; }, {}), false, res);
     goalCheck(P, S);
-    if (S.res[hpId(P)] <= 0 && !S.queue.some(function (q) { return q.kind === 'collapse'; })) S.queue.unshift({ kind: 'collapse' });
+    if (!S.sick && S.res[hpId(P)] <= 0 && !S.queue.some(function (q) { return q.kind === 'collapse'; })) S.queue.unshift({ kind: 'collapse' });
     return { fx: res, bad: bad, task: t };
   }
 
@@ -405,6 +457,7 @@
     if (q.kind === 'event') return find(P.EVENTS, q.id);
     if (q.kind === 'pathEvent') return find(find(P.CROSS.paths, S.path).events, q.id);
     if (q.kind === 'custom') return P.hooks.custom[q.id].view(S, q.data, api(P, S));
+    if (q.kind === 'low') return find((P.LOW || []).map(function (l) { l.id = l.res; return l; }), q.id);
     if (q.kind === 'note') return { title: q.head, text: q.text, choices: [{ label: P.T.ok || '', fx: {} }] };
     return null;
   }
@@ -412,7 +465,7 @@
     var lines = [], res = [];
     applyFx(P, S, c.fx, false, res);
     if (c.flag) S.flags[c.flag] = true;
-    if (c.spawn) c.spawn.forEach(function (k) { spawn(P, S, k); });
+    if (c.spawn) spawnList(P, S, c.spawn);
     if (c.out) {
       var r = rnd(S), acc = 0, o = c.out[c.out.length - 1];
       for (var i = 0; i < c.out.length; i++) { acc += c.out[i].p; if (r < acc) { o = c.out[i]; break; } }
@@ -420,7 +473,7 @@
       else {
         applyFx(P, S, o.fx, false, res);
         if (o.flag) S.flags[o.flag] = true;
-        if (o.spawn) o.spawn.forEach(function (k) { spawn(P, S, k); });
+        if (o.spawn) spawnList(P, S, o.spawn);
         if (o.news) lines.push(o.news);
       }
     }
@@ -430,8 +483,9 @@
   function answer(P, S, a) {
     var q = S.queue.shift(); if (!q) return null;
     var A = api(P, S), r = { fx: [], lines: [] };
-    if (q.kind === 'dilemma' || q.kind === 'event' || q.kind === 'pathEvent') {
+    if (q.kind === 'dilemma' || q.kind === 'event' || q.kind === 'pathEvent' || q.kind === 'low') {
       var d = lookup(P, S, q), c = (d.choices || [{ fx: d.fx, out: d.out }])[a || 0];
+      if (d.title && q.kind !== 'event') news(P, S, d.title, 'event');
       r = resolveOut(P, S, c);
       r.lines.forEach(function (l) { news(P, S, l, 'event'); });
       if (P.hooks.dilemmaDone) P.hooks.dilemmaDone(S, d, a, A);
@@ -454,19 +508,23 @@
       news(P, S, p.name, 'year');
       if (p.onPick) applyFx(P, S, p.onPick);
       if (P.hooks.cross) P.hooks.cross(S, p, A);
+    } else if (q.kind === 'collapse' && S.sick > 0) {
+      // 쉬는 중에 남아 있던 쓰러짐 창은 아무 일 없이 닫는다
     } else if (q.kind === 'collapse') {
       S.collapses++; S.yr.col++;
       S.res[hpId(P)] = 0;
+      clearHand(P, S);
       if (a === 'sick' && !S.sickUsed) {
         S.sickUsed = true; S.sickTotal++; S.sick = P.BAL.sickWeeks; S.cards = [];
         news(P, S, P.T.sickNews || '', 'bad');
       } else {
         S.rests.push(S.si); S.res[hpId(P)] = P.BAL.leaveHp; S.cards = []; S.tasks = []; S.later = [];
+        S.calm = S.w + 2;
         if (S.yr.rest !== true) S.yr.rest = P.BAL.leaveTo === 'sem' ? 'sem' : true;
         news(P, S, P.T.leaveNews || '', 'bad');
         if (P.BAL.leaveTo === 'sem') {
           var nx = P.CAL.sems.filter(function (s) { return s.at > S.w; })[0];
-          S.w = nx ? nx.at : WPY(P);
+          S.w = nx ? nx.at : WPY(P); S.calm = S.w + 2;
           S.restSem = (S.restSem || 0) + 1;
           if (nx) { S.queue = S.queue.filter(function (x) { return x.kind !== 'cards'; }); if (cardsOpen(P, S, P.CAL.sems.indexOf(nx))) S.queue.push({ kind: 'cards', sem: P.CAL.sems.indexOf(nx) }); }
           else pushYearEnd(P, S);
@@ -491,7 +549,7 @@
       S.queue.unshift(q); // 결말은 닫히지 않는다
     }
     goalCheck(P, S);
-    if (S.res[hpId(P)] <= 0 && q.kind !== 'collapse' && q.kind !== 'skip' && !S.ended && !S.queue.some(function (x) { return x.kind === 'collapse'; })) S.queue.unshift({ kind: 'collapse' });
+    if (!S.sick && S.res[hpId(P)] <= 0 && q.kind !== 'collapse' && q.kind !== 'skip' && !S.ended && !S.queue.some(function (x) { return x.kind === 'collapse'; })) S.queue.unshift({ kind: 'collapse' });
     return r;
   }
 
@@ -501,7 +559,7 @@
   function yearEndInfo(P, S) {
     var A = api(P, S);
     var rows = P.hooks.yearRows ? P.hooks.yearRows(S, A) : [];
-    var letter = P.hooks.letter ? P.hooks.letter(S, A) : '';
+    var letter = S.yr.rest === true ? (P.hooks.restLetter ? P.hooks.restLetter(S, A) : '') : P.hooks.letter ? P.hooks.letter(S, A) : '';
     var lastY = S.si >= P.STAGES.length - 1;
     if (lastY) S.yr.offer = [];
     if (!S.yr.offer) {
@@ -509,6 +567,7 @@
       while (pool.length && offer.length < 3) offer.push(pool.splice(Math.floor(rnd(S) * pool.length), 1)[0].id);
       S.yr.offer = offer;
     }
+    S.yr.offer = S.yr.offer.filter(function (id) { return S.know.indexOf(id) < 0; });
     var g = goalOf(P, S);
     return { rows: rows, letter: letter, offer: S.yr.offer, last: lastY, goal: g ? { text: g.text, ok: S.yr.goal === 'ok' } : null };
   }
@@ -544,25 +603,29 @@
 
   /* ---------- 미리보기 문구 ---------- */
   function resName(P, k) { var r = find(P.RES, k); if (r) return r.name; var c = find(P.CNT || [], k); if (c) return c.name; return (P.T.names && P.T.names[k]) || ''; }
-  function fxText(P, fx) {
+  function fxText(P, fx, sep) {
     if (!fx) return '';
     return Object.keys(fx).filter(function (k) { return typeof fx[k] === 'number' && fx[k] && resName(P, k); }).map(function (k) {
       var v = fx[k]; return resName(P, k) + ' ' + (v > 0 ? '+' : '−') + Math.abs(r1(v));
-    }).join(' · ');
+    }).join(sep || ' · ');
   }
+  /* 선택지 아래 한 줄: 지금 받는 것 · 나중에 올 수 있는 것(확률). 같은 자원이 한 묶음 안에서 겹치지 않는다. */
   function choicePreview(P, c) {
     var parts = [];
-    var a = fxText(P, c.fx); if (a) parts.push(a);
+    var a = fxText(P, c.fx, ', '); if (a) parts.push(a);
     if (c.out) {
-      var o = c.out.slice().sort(function (x, y) { return y.p - x.p; });
-      var lab = P.T.outcome || ['대개', '가끔'];
-      var b = o.map(function (x, i) { var t = fxText(P, x.fx); return t ? (x.delay ? (P.T.laterWord || lab[1]) : i === 0 ? lab[0] : lab[1]) + ' ' + t : ''; }).filter(Boolean);
-      if (b.length) parts.push(b.join(' / '));
-      else if (!a) parts.push(P.T.nothing || '');
+      var now = [], later = [];
+      c.out.slice().sort(function (x, y) { return y.p - x.p; }).forEach(function (x) {
+        var t = fxText(P, x.fx, ', '); if (!t) return;
+        var s = (x.p < 1 ? Math.round(x.p * 100) + '% ' : '') + t;
+        (x.delay ? later : now).push(s);
+      });
+      if (now.length) parts.push(now.join(' / '));
+      if (later.length) parts.push((P.T.laterWord || '나중에') + ' ' + later.join(' / '));
     }
-    if (!parts.length) parts.push(P.T.nothing || '');
+    if (!parts.length && P.T.nothing) parts.push(P.T.nothing);
     if (c.note) parts.push(c.note);
-    return parts.join(' · ');
+    return parts.filter(Boolean).join(' · ');
   }
 
   /* ---------- 지난 기록용 ---------- */
@@ -579,7 +642,7 @@
     return {
       rnd: function () { return rnd(S); }, pick: function (a) { return pick(S, a); },
       news: function (t, c) { news(P, S, t, c); }, fx: function (fx) { return applyFx(P, S, fx); },
-      spawn: function (k) { spawn(P, S, k); }, queue: function (q, front) { if (front) S.queue.unshift(q); else S.queue.push(q); },
+      spawn: function (k) { spawnList(P, S, [k]); }, queue: function (q, front) { if (front) S.queue.unshift(q); else S.queue.push(q); },
       level: function () { return level(P, S); }, month: function () { return month(P, S.w); }, stage: function () { return P.STAGES[S.si]; },
       later: function (x) { S.later.push(x); }, goals: function () { return goalCount(P, S); }, tutOn: function () { return tutOn(P, S); },
       shift: function () { return shiftOf(P, S); }, vac: function () { return isVac(P, S.w); }, mods: function () { return mods(P, S); },

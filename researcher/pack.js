@@ -12,7 +12,7 @@
     goalSubmit: '원고 한 편 투고', goalPub: '논문 한 편 게재', pubUp: '게재 논문이 늘어 연구력이 크게 올랐습니다',
     keepAdv: '지도교수와 이어 가는 관계', keepJob: '같은 직장에서 이어 가는 평판',
     endJobHigh: '직장 사람들은 마지막까지 연구하는 동료로 기억했습니다.', endJobLow: '직장에서는 연구 때문에 자리를 자주 비운 사람으로 남았습니다.',
-    endRest1: '한 학기는 연구를 내려놓고 쉬어 갔습니다.', endRestN: '{n}번 학기를 쉬어 가며 여기까지 왔습니다.',
+    endRest1: '한 학기는 연구를 내려놓고 쉬어 갔습니다.', endRestN: '학기를 {n}번 쉬어 가며 여기까지 왔습니다.',
     endGoalsHigh: '해마다 세운 목표를 거의 다 이루었습니다.', endGoalsLow: '해마다 세운 목표는 자주 다음 해로 밀렸습니다.'
   }), B = D.BAL;
   function find(a, id) { for (var i = 0; i < a.length; i++) if (a[i].id === id) return a[i]; return null; }
@@ -80,10 +80,11 @@
     STAGES: ST,
     SKIP: function (a, b) { return D.YEARSKIP[a.id + '_' + b.id] || ''; },
     BAL: {
-      weekMs: B.weekMs, regen: B.schoolRegen, vacRegen: 7, stageRegen: B.stageRegen, taskDue: B.taskDue,
+      weekMs: B.weekMs, regen: B.schoolRegen, vacRegen: 7, stageRegen: B.stageRegen, taskDue: 6,
       pendingStress: B.pendingStress * 1.5, rates: B.rates, monthBusy: B.monthBusy, overlapFrom: 4, overlapRate: 0.15,
-      sickWeeks: 3, sickHp: 50, sickRegen: 12, leaveHp: B.leaveHp, leaveTo: 'sem', yearHp: 75, firstBusy: 0.75,
-      missMul: 2, cardMul: 0.55, slots: 3, tutFx: { hp: -3, rs: 1.5 },
+      sickWeeks: 3, sickHp: 50, sickRegen: 12, leaveHp: B.leaveHp, leaveTo: 'sem', yearHp: 75, firstBusy: 1.4,
+      rateMul: 0.4, rateCap: 0.32, pileAt: 2, overStress: 0, overSteps: [8, 14, 20, 26], drift: { ids: ['job', 'adv'], to: 60, rate: 0.03 },
+      missMul: 1.5, cardMul: 0.9, slots: 3, tutFx: { hp: -3, rs: 1.5 },
       low: [{ res: 'job', below: B.chaosAt, task: 'report', add: B.chaosRate }, { res: 'adv', below: B.complainAt, task: 'mail', add: B.chaosRate }]
     },
     TASKS: D.TASKS,
@@ -128,7 +129,7 @@
   };
   H.afterFx = function (S, fx, A) {
     var seen = S.pubSeen || 0;
-    if (S.cnt.pub > seen) { S.pubSeen = S.cnt.pub; S.res.rs += 14 * (S.cnt.pub - seen); A.news(T.pubUp, 'good'); }
+    if (S.cnt.pub > seen) { S.pubSeen = S.cnt.pub; S.res.rs = Math.min(999, S.res.rs + 24 * (S.cnt.pub - seen)); A.news(T.pubUp, 'good'); }
     else if (S.cnt.pub < seen) S.pubSeen = S.cnt.pub;
   };
   H.collapseText = function (S) { return grad(S) ? { leave: T.leaveAfter, leaveNote: T.leaveAfterNote } : null; };
@@ -220,6 +221,15 @@
 
   function gl(text, cur, target) { return { text: text, cur: cur, target: target }; }
   function pubY(S) { return S.cnt.pub - (S.yr.cnt0.pub || 0); }
+  /* 신뢰가 바닥에 닿으면 오는 면담(한 해 한 번씩) */
+  P.LOW = [
+    { res: 'job', below: 20, title: '팀장님 면담',
+      text: '팀장님이 따로 불렀습니다. 요즘 본업 일정이 자주 밀린다는 이야기가 나왔다고 합니다. 앞으로 어떻게 할지 정해 달라고 합니다.',
+      choices: [{ label: '연구는 한 달 미루고 본업 일정부터 맞춘다', fx: { hp: -6, job: 20, rs: -3 } }, { label: '주간 보고를 직접 챙긴다', fx: { hp: -4, job: 10 } }] },
+    { res: 'adv', below: 20, title: '지도교수님 면담',
+      text: '지도교수님이 연구실로 오라고 하셨습니다. 연락이 뜸하다는 말씀입니다. 다음 학기 계획을 들고 오라고 하십니다.',
+      choices: [{ label: '계획서를 새로 써서 찾아간다', fx: { hp: -6, adv: 20 } }, { label: '다음 주 세미나부터 빠지지 않는다', fx: { hp: -3, adv: 10 } }] }
+  ];
   P.GOALS = {
     m1: gl(T.adv + ' 60', function (S) { return S.res.adv; }, 60),
     m2: gl(T.goalSubmit, function (S) { return (S.subs || 0) - (S.subs0 || 0); }, 1),

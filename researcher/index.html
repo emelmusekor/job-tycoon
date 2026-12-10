@@ -31,7 +31,7 @@
 <script src="scene.js"></script>
 <script src="../engine/main.js"></script>
 <script>
-JOB.run({ mount: document.getElementById('root'), pack: RESEARCHER_PACK, scene: RESEARCHER_SCENE, home: '../index.html' });
+JOB.boot({ pack: 'RESEARCHER_PACK', scene: 'RESEARCHER_SCENE', home: '../index.html', src: [['FP_RESEARCHER','data.js'],['RESEARCHER_PACK','pack.js'],['RESEARCHER_SCENE','scene.js']] });
 </script>
 </body>
 </html>

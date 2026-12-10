@@ -32,7 +32,7 @@
 <script src="scene.js"></script>
 <script src="../engine/main.js"></script>
 <script>
-JOB.run({ mount: document.getElementById('root'), pack: TEACHER_PACK, scene: TEACHER_SCENE, home: '../index.html' });
+JOB.boot({ pack: 'TEACHER_PACK', scene: 'TEACHER_SCENE', home: '../index.html', src: [['FP_DATA','data.js'],['TEACHER_PACK','pack.js'],['TEACHER_SCENE','scene.js']] });
 </script>
 </body>
 </html>

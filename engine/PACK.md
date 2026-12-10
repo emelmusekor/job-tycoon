@@ -40,6 +40,13 @@
 - 장면 상태 `wall: [ISO.wallItem(id, 'L'|'R', u, v, w, h, fn)]` 는 엔진이 방 물건과 함께 놓음. `ISO.framedFn(fn, 틀색, 안틀색)` 으로 액자.
 - `PACKKIT.letter`(조건 꼬리표, 다 쓸 때까지 반복 없음), `PACKKIT.clean`(화면 문구에서 해명 문장 빼기), `PACKKIT.T`(공통 낱말).
 
+**3차(사람 속도)에 더한 것**
+- 시간: 1× 한 주 2.5초, 3× 0.8초, 8× 0.3초(main.js WEEK_MS, 묶음의 weekMs 보다 우선). 일 없는 방학 주는 0.4배 시간. 빨리 감기 중 새 일·창이 오면 1×(더보기에서 끄기, localStorage `jobtycoon.slow`).
+- BAL: `rateMul`(일 생김 배율), `rateCap`(한 주 기대값 윗선), `pileAt`(쌓인 일이 이만큼이면 생김 0.4배), `overStress`(마감 지난 일이 남아 있는 동안 주마다 체력, 0이면 마감 지나면 사라짐), `overKeep`(마감 지난 일이 남는 주), `agePow`, `drift{ids, to, rate}`(신뢰가 가운데로 돌아오는 정도). 한 주에 생기는 일은 하나까지, 묶음으로 오는 일은 주를 나눠 온다.
+- `P.LOW = [{res, below, title, text, choices}]`: 신뢰가 바닥이면 한 해 한 번 오는 면담 창(kind 'low').
+- 선택지 미리보기는 "지금 · 나중에 n% …"로 나뉜다. hooks `restLetter`(쉬어 간 해의 편지, 없으면 편지 없음).
+- `PACKKIT.josa(낱말, '로'|'을'|'이'|'은'|'과')` 받침 맞춤. `JOB.boot({pack, scene, src})` 는 load 뒤 시작하고 빠진 스크립트를 다시 불러온다.
+
 ## scene.js 가 내놓는 것 (전역 `XXX_SCENE`)
 
 `size{w,h}`, `place(W,H)→{cx,cy}`, `panLimit(W)`, `ground(buf,cx,cy)`, `objects(state)→[{id, spr|sprite(now,host), X, Y, Z, key, shadow?, quiet?}]`, `signature(state)`, `over?(buf,host,now)`, `under?`, `populate(host,o)`, `life(host,now,dt)`, `setNight?(on,host)`, `onView?(host)`(화면 크기·끌기로 시점이 바뀔 때, `host.viewGen` 도 1씩 오름).
