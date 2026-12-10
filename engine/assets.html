@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>잡 타이쿤 · 그림 모음</title>
+<style>
+@font-face { font-family: 'Galmuri11'; src: url('fonts/Galmuri11.woff2') format('woff2'); }
+body { margin: 0; background: #22262f; color: #f1ecdd; font: 12px 'Galmuri11', monospace; padding: 12px; }
+h2 { font-size: 12px; color: #f5b21a; margin: 18px 0 6px; font-weight: normal; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+.it { background: #2b313a; border: 2px solid #454e5e; padding: 6px; text-align: center; }
+.it canvas { image-rendering: pixelated; display: block; margin: 0 auto 4px; background: #d2b27c; }
+.it.dark canvas { background: #2b313a; }
+#err { color: #e0583e; }
+</style>
+</head>
+<body>
+<div id="err"></div>
+<div id="out"></div>
+<script>window.onerror = function (m) { document.getElementById('err').textContent += m + ' '; window.__err = (window.__err || []).concat(m); };</script>
+<script src="palette.js"></script>
+<script src="iso.js"></script>
+<script src="people.js"></script>
+<script src="icons.js"></script>
+<script src="dioramas.js"></script>
+<script src="../teacher/scene.js"></script>
+<script>
+(function () {
+  var out = document.getElementById('out');
+  function section(t, dark) { var h = document.createElement('h2'); h.textContent = t; out.appendChild(h); var r = document.createElement('div'); r.className = 'row'; out.appendChild(r); r.dark = dark; return r; }
+  function add(row, name, spr, sc) {
+    var d = document.createElement('div'); d.className = 'it' + (row.dark ? ' dark' : '');
+    d.appendChild(ISO.toCanvas(spr, sc || 4));
+    var l = document.createElement('div'); l.textContent = name; d.appendChild(l); row.appendChild(d);
+  }
+  var r = section('교실 물건 (4배)');
+  var parts = TEACHER_SCENE.parts();
+  Object.keys(parts).forEach(function (k) { add(r, k, parts[k], k.indexOf('교실') === 0 || k.indexOf('나무') >= 0 ? 2 : 4); });
+  r = section('학생: 머리 4종 × 옷 6벌 (앞모습)');
+  for (var h = 0; h < 4; h++) for (var c = 0; c < 6; c++) add(r, '머리' + (h + 1) + '·옷' + (c + 1), PEOPLE.kid(h, c, 'front0'));
+  r = section('학생 자세: 서기, 걷기 1·2, 뒷모습 걷기 1·2, 앉기');
+  ['front0', 'front1', 'front2', 'back0', 'back1', 'back2', 'sit'].forEach(function (p) { for (var h = 0; h < 4; h++) add(r, p + ' ' + (h + 1), PEOPLE.kid(h, h + 1, p)); });
+  r = section('교사·학부모');
+  ['front0', 'front1', 'front2', 'back0', 'write', 'sit'].forEach(function (p) { add(r, '교사 ' + p, PEOPLE.teacher(p)); });
+  ['front0', 'front1', 'front2', 'back0'].forEach(function (p) { add(r, '학부모 ' + p, PEOPLE.parent(p)); });
+  r = section('말풍선');
+  PEOPLE.bubbleKinds.forEach(function (k) { add(r, k, PEOPLE.bubble(k)); });
+  r = section('아이콘 24×24 (4배)', true);
+  ICONS.names.forEach(function (k) { add(r, k, ICONS.get(k)); });
+  if (window.DIORAMAS) {
+    r = section('모드 디오라마 (2배)');
+    Object.keys(DIORAMAS).forEach(function (k) { add(r, k, DIORAMAS[k](true), 2); if (k !== 'teacher') add(r, k + ' (불 꺼짐)', DIORAMAS[k](false), 2); });
+  }
+})();
+</script>
+</body>
+</html>

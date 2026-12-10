@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>첫 발령 · 잡 타이쿤</title>
+<meta name="description" content="초등 교사로 첫 교실에 들어가 정년까지 걷는 도트 경영 게임입니다.">
+<meta property="og:title" content="첫 발령 · 잡 타이쿤">
+<meta property="og:description" content="초등 교사로 첫 교실에 들어가 정년까지 걷는 도트 경영 게임입니다.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://emelmusekor.github.io/job-tycoon/og.png">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="preload" href="../engine/fonts/Galmuri11.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../engine/fonts/Galmuri14.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../engine/style.css">
+</head>
+<body>
+<div id="root" style="height:100%"></div>
+<script>window.__err = []; window.onerror = function (m, s, l) { window.__err.push(m + ' @' + l); };</script>
+<script src="../engine/palette.js"></script>
+<script src="../engine/iso.js"></script>
+<script src="../engine/people.js"></script>
+<script src="../engine/icons.js"></script>
+<script src="../engine/scene.js"></script>
+<script src="../engine/ui.js"></script>
+<script src="../engine/sound.js"></script>
+<script src="../engine/core.js"></script>
+<script src="../engine/packkit.js"></script>
+<script src="data.js"></script>
+<script src="data_late.js"></script>
+<script src="pack.js"></script>
+<script src="scene.js"></script>
+<script src="../engine/main.js"></script>
+<script>
+JOB.run({ mount: document.getElementById('root'), pack: TEACHER_PACK, scene: TEACHER_SCENE, home: '../index.html' });
+</script>
+</body>
+</html>
