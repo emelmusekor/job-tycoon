@@ -22,7 +22,7 @@
   };
 
   /* 위 띠: when = {sub, text}, stats = [{id, icon, label, val, max, bar, fmt, bad}] */
-  UI.top = function (when, stats, speed) {
+  UI.top = function (when, stats, speed, lastSp) {
     UI.$('top').querySelector('.when').innerHTML = (when.sub ? '<small>' + esc(when.sub) + '</small>' : '') + esc(when.text);
     var box = UI.$('stats'); box.innerHTML = '';
     stats.forEach(function (s) {
@@ -38,8 +38,10 @@
     });
     var sp = UI.$('speed'); sp.innerHTML = '';
     [['0', 'Ⅱ'], ['1', '1×'], ['3', '3×'], ['8', '8×']].forEach(function (x) {
-      var b = el('button', 'btn dark' + (x[0] === '0' ? ' pause' : '') + (String(speed) === x[0] ? ' on' : ''), x[1]); b.dataset.speed = x[0]; sp.appendChild(b);
+      var b = el('button', 'btn dark' + (x[0] === '0' ? ' pause' : ' sp') + (String(speed) === x[0] ? ' on' : ''), x[1]); b.dataset.speed = x[0]; sp.appendChild(b);
     });
+    // 휴대폰: 멈춤 하나와 ▶ 단추 하나. 흐르는 중에 누르면 1×→3×→8× 로 바뀌고, 멈춘 동안 누르면 멈추기 전 속도 그대로 다시 흐른다
+    var ls = lastSp || 1, nx = { 1: 3, 3: 8, 8: 1 }[speed] || 1, c = el('button', 'btn dark cyc' + (speed > 0 ? ' on' : ''), '▶ ' + (speed > 0 ? speed : ls) + '×'); c.dataset.speed = String(speed > 0 ? nx : ls); sp.appendChild(c);
   };
   /* 왼쪽 단추: [{id, icon, label, dot, on}] */
   UI.nav = function (items) {
@@ -51,20 +53,21 @@
   };
   /* 왼쪽 위 안내 카드 */
   UI.card = function (c) {
-    var d = el('div', 'card panel');
+    var d = el('div', 'card panel' + (c.cls ? ' ' + c.cls : ''));
     d.innerHTML = '<div class="hd">' + (c.step ? '<span class="step">' + esc(c.step) + '</span>' : '') + esc(c.head) + '</div>' +
       '<div class="bd">' + (c.icons ? '<div class="icons">' + c.icons.map(function (n) { return '<img class="px" src="' + ICONS.url(n, 1) + '">'; }).join('') + '</div>' : '') +
       (c.what ? '<p>' + esc(c.what) + '</p>' : '') + (c.why ? '<p class="why">' + esc(c.why) + '</p>' : '') +
-      (c.html || '') + (c.btn ? '<button class="btn" data-act="' + (c.act || '') + '">' + esc(c.btn) + '</button>' : '') + '</div>';
+      (c.html || '') + (c.btn ? '<button class="btn pri" data-act="' + (c.act || '') + '">' + esc(c.btn) + '</button>' : '') + '</div>';
     return d;
   };
   /* 할 일 카드: {icon, kind, title, left(0~1), weeks, good, quick, goodCost, quickCost} */
   UI.task = function (t) {
     var d = el('div', 'task panel' + (t.left < 0.34 ? ' hot' : ''));
     var cls = t.left < 0.34 ? 'low' : t.left < 0.67 ? 'mid' : '';
-    d.innerHTML = '<div class="ti">' + icon(t.icon) + '</div><div class="tx"><div class="k">' + esc(t.kind) + ' · ' + esc(t.weeks) + '</div><div class="t">' + esc(t.title) + '</div>' +
-      '<div class="due"><i class="' + cls + '" style="width:' + Math.round(t.left * 100) + '%"></i></div></div>' +
-      '<div class="ac"><button class="btn" data-task="' + t.id + '" data-mode="good">' + esc(t.good) + ' <small>' + esc(t.goodCost) + '</small></button>' +
+    d.dataset.tid = t.id;
+    d.innerHTML = '<div class="tr"><div class="ti">' + icon(t.icon) + '</div><div class="tx"><div class="k"><span class="kk">' + esc(t.kind) + ' · </span><span class="kw">' + esc(t.weeks) + '</span></div><div class="t">' + esc(t.title) + '</div>' +
+      '<div class="due"><i class="' + cls + '" style="width:' + Math.round(t.left * 100) + '%"></i></div></div></div>' +
+      '<div class="ac"><button class="btn good" data-task="' + t.id + '" data-mode="good">' + esc(t.good) + ' <small>' + esc(t.goodCost) + '</small></button>' +
       '<button class="btn dark" data-task="' + t.id + '" data-mode="quick">' + esc(t.quick) + ' <small>' + esc(t.quickCost) + '</small></button></div>';
     return d;
   };
@@ -88,10 +91,11 @@
   /* 숫자 튀어오름: 위 띠의 해당 칸 위에 */
   UI.float = function (statId, v, cost) {
     var s = document.querySelector('.stat[data-id="' + statId + '"]'); if (!s) return;
-    var r = s.getBoundingClientRect(), a = UI.$('app').getBoundingClientRect();
+    // 장면 칸 안에서만 뜬다(위 띠·소식 줄과 겹치지 않게): 가로는 그 수치 아래, 세로는 장면 칸 위쪽
+    var r = s.getBoundingClientRect(), st = UI.$('stage'), a = st.getBoundingClientRect();
     var f = el('div', 'float ' + ((cost ? -v : v) >= 0 ? 'up' : 'dn'), sign(v));
-    f.style.left = (r.right - a.left - 30) + 'px'; f.style.top = (r.bottom - a.top - 6) + 'px';
-    UI.$('app').appendChild(f); setTimeout(function () { f.remove(); }, 1000);
+    f.style.left = Math.max(4, Math.min(a.width - 60, r.right - a.left - 30)) + 'px'; f.style.top = Math.max(40, r.bottom - a.top + 30) + 'px';
+    st.appendChild(f); setTimeout(function () { f.remove(); }, 1000);
   };
   UI.toast = function (t, ms) {
     var d = el('div', '', esc(t)); UI.$('toast').appendChild(d); setTimeout(function () { d.remove(); }, ms || 2600);

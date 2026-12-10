@@ -137,4 +137,68 @@
     var b = new ISO.Buf(s.w, s.h); b.d.set(s.d); b.tint(C.night0, 0.62); s.d = b.d;
   }
   root.DIORAMAS = { teacher: teacher, researcher: researcher, fab: fab };
+
+  /* 강사(4차 추가): 원룸 작업실. 왼벽엔 강의 화면, 오른벽엔 창과 일정표, 책상·프린터·교구 상자, 앞 보도엔 버스 정류장 표지. 주인공이 수레를 끈다. */
+  function lecturer(on) {
+    var P = new ISO.Painter(240), W = 56, D = 46;
+    base(P, W, D, function (x, y) {
+      if (x >= 0 && y >= 0 && x < W && y < D) { if (x % 8 === 0) return C.wood3; return (Math.floor(x / 8) % 3 === 1) ? C.wood3 : C.wood4; }
+      if (y >= D + 2 && y < D + 9) { if ((x & 3) === 0 || (y & 3) === 0) return C.slate3; return ((x >> 2) + (y >> 2)) & 1 ? C.slate4 : C.slate5; }
+      var h = hash(x + 90, y + 20); return h < 0.15 ? C.leaf1 : C.leaf2;
+    }, { hl: C.leaf3, top: C.leaf2, left: C.leaf1, right: C.leaf0, line: C.night0 });
+    walls(P, W, D, 32, { hl: C.white, top: C.cream, left: C.sand3, right: C.sand2, line: C.wood0 },
+      function (u, v) { // 왼벽: 강의 화면
+        if (v < 2) return C.white;
+        if (u >= 6 && u < 34 && v >= 12 && v < 28) {
+          if (u === 6 || u === 33 || v === 12 || v === 27) return C.slate2;
+          if (v > 23) return u < 30 ? '#2f7d77' : C.red2;
+          if (u > 8 && u < 20 && v > 14 && v < 22) { var c = (u - 9) >> 2; return v - 15 < [3, 6, 4][c] ? [C.blue2, C.amb2, C.leaf2][c] : C.white; }
+          if (u > 22 && u < 31 && v % 3 === 0) return C.slate4;
+          return on ? C.white : C.slate5;
+        }
+        return (u + (v >> 2)) % 6 === 0 && v % 4 === 1 ? C.pink : C.sand3;
+      },
+      function (u, v) { // 오른벽: 창, 일정표
+        if (v < 2) return C.white;
+        if (u >= 6 && u < 26 && v >= 14 && v < 28) {
+          if (u === 6 || u === 25 || v === 14 || v === 27 || u === 16) return C.slate2;
+          if (u < 9 || u > 22) return (u + v) % 3 ? C.pink : C.cream;
+          if ((u - v + 60) % 11 < 2) return C.white;
+          return v > 21 ? C.blue2 : C.blue3;
+        }
+        if (u >= 32 && u < 44 && v >= 14 && v < 26) {
+          if (u === 32 || u === 43 || v === 14 || v === 25) return C.slate2;
+          if (v > 22) return '#2f7d77';
+          if (u % 3 === 0 || v % 3 === 0) return C.slate5;
+          return hash(u, v) < 0.35 ? [C.red2, C.amb2, C.blue2, C.leaf2][(u + v) % 4] : C.white;
+        }
+        return C.cream;
+      });
+    // 책상과 노트북, 프린터
+    [[16, 1], [35, 1], [16, 9], [35, 9]].forEach(function (l) { P.box(l[0], l[1], 0, 1, 1, 10, MET, { noHL: true }); });
+    P.box(16, 0, 10, 20, 10, 2, R.wood);
+    P.box(22, 2, 12, 8, 5, 1, R.dark);
+    P.box(22, 1, 13, 8, 1, 6, R.dark, { paint: function (f, u, v) { if (f === 'left' && u > 0 && u < 7 && v > 0 && v < 5) return on ? (v === 3 ? C.mint : C.blue2) : C.night1; return null; } });
+    P.box(31, 2, 12, 3, 3, 4, { hl: C.blue3, top: '#5cb8a3', left: '#2f7d77', right: '#1e4b4d', line: C.night0 });
+    P.box(40, 0, 0, 11, 9, 8, { hl: C.white, top: C.white, left: C.slate6, right: C.slate5, line: C.slate3 });
+    P.box(41, 1, 8, 9, 7, 4, R.dark, { paint: function (f, u, v) { return f === 'right' && v === 2 && u === 2 ? C.mint : null; } });
+    if (on) P.box(42, 8, 9, 5, 4, 1, { hl: C.white, top: C.white, left: C.cream, right: C.sand3, line: C.slate3 });
+    // 교구 상자 더미
+    var BX = R.sand;
+    P.box(2, 22, 0, 12, 9, 8, BX, { paint: function (f, u, v) { return f === 'left' && v === 5 && u > 1 && u < 5 ? C.red2 : null; } });
+    P.box(2, 32, 0, 12, 9, 7, BX, { paint: function (f, u, v) { return f === 'left' && v === 4 && u > 1 && u < 5 ? C.blue2 : null; } });
+    P.box(3, 23, 8, 10, 8, 6, BX, { paint: function (f, u, v) { return f === 'left' && v === 3 && u > 1 && u < 5 ? C.leaf2 : null; } });
+    // 수레와 정류장 표지
+    P.box(W + 4, D + 4, -1, 2, 2, 26, R.dark, { noHL: true });
+    P.box(W + 3, D + 3, 20, 4, 3, 7, { hl: C.blue3, top: '#5cb8a3', left: '#2f7d77', right: '#1e4b4d', line: C.night0 }, { paint: function (f, u, v) { return f === 'left' && v > 1 && v < 5 && u > 0 && u < 3 ? C.amb2 : null; } });
+    if (on) {
+      P.blit(PEOPLE.adult({ hair: C.night2, Hair: C.night0, cloth: C.red2, Cloth: C.red1, pants: C.night2, Pants: C.night1 }, 'back1'), 28, 26, 0);
+    }
+    // 수레(주인공 뒤를 따라온다)
+    P.box(30, 34, 2, 9, 7, 1, MET); P.box(31, 34, 3, 7, 7, 6, BX, { paint: function (f, u, v) { return f === 'left' && v === 3 && u > 2 && u < 5 ? C.red2 : null; } });
+    P.box(32, 35, 9, 5, 5, 3, R.blue);
+    P.box(31, 40, 0, 2, 1, 2, R.dark); P.box(37, 40, 0, 2, 1, 2, R.dark); P.box(34, 33, 2, 1, 1, 12, MET, { noHL: true });
+    var s = P.sprite(); if (!on) dark(s); return s;
+  }
+  root.DIORAMAS.lecturer = lecturer;
 })(typeof window !== 'undefined' ? window : globalThis);

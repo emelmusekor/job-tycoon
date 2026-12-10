@@ -66,15 +66,26 @@
     };
   }
   var cache = {};
-  function compose(head, body, map) { return ISO.grid(head.concat(body), map); }
+  function compose(head, body, map) { var s = ISO.grid(head.concat(body), map); s.cut = head.length; return s; }
   function anchor(s) { s.ax = 8; s.ay = s.h - 1; return s; }
+  /* 모자·머리띠: 머리 윗줄의 머리카락 색을 바꾼다. cap 'y' 노란 모자(현장체험), 'r'·'b'·'w' 머리띠(운동회), 'g' 학사모 */
+  function capHead(head, cap) {
+    if (cap === 'g') {
+      var top = ['..kkkkkkkkkkkk..', 'kGGGGGGGGGGGGGGk', '.kkGGGGGGGGGGkk.', '...kGGGGGGGGk...'];
+      return top.concat(head.slice(3));
+    }
+    var rows = cap === 'y' ? [1, 2, 3, 4] : [4];
+    return head.map(function (r, i) { return rows.indexOf(i) < 0 ? r : r.replace(/[hH]/g, function (c) { return c === 'h' ? 'y' : 'Y'; }); });
+  }
+  var CAPC = { y: [C.amb2, C.amb1], r: [C.red2, C.red1], b: [C.blue2, C.blue1], w: [C.white, C.slate5], g: [C.night1, C.night0] };
 
-  /* 학생: hair 0~3 (모양), cloth 0~5, pose front0/front1/front2/back0/back1/back2/sit */
-  function kid(hair, cloth, pose) {
-    var key = 'k' + hair + cloth + pose; if (cache[key]) return cache[key];
+  /* 학생: hair 0~3 (모양), cloth 0~5, pose front0/front1/front2/back0/back1/back2/sit, cap(없어도 됨) */
+  function kid(hair, cloth, pose, cap) {
+    var key = 'k' + hair + cloth + pose + (cap || ''); if (cache[key]) return cache[key];
     var hc = PAL.HAIR[(hair + cloth) % 4], cc = PAL.CLOTH[cloth];
     var map = baseMap({ h: hc.h, H: hc.H, c: cc.c, C: cc.C, p: cloth % 2 ? C.slate2 : C.blue1, P: cloth % 2 ? C.slate1 : C.blue0 });
     var head = pose.indexOf('front') === 0 ? H_FRONT[hair] : H_BACK[hair];
+    if (cap && CAPC[cap]) { head = capHead(head, cap); map.y = CAPC[cap][0]; map.Y = CAPC[cap][1]; map.G = C.night1; }
     return (cache[key] = anchor(compose(head, B[pose], map)));
   }
   /* 교사: 머리를 틀어 올리고 안경, 초록 카디건, 빨간 목걸이 줄 */
@@ -113,16 +124,47 @@
     dots: ['.......', '.......', '.k.k.k.', '.......', '.......', '.......'],
     star: ['...a...', '..aaa..', 'aaaaaaa', '.aaaaa.', '.aa.aa.', 'a.....a'],
     book: ['.......', 'bbb.bbb', 'bwb.bwb', 'bwb.bwb', 'bbbkbbb', '.......'],
-    doc: ['.kkkk..', '.kwwkk.', '.kwwwk.', '.kbbbk.', '.kwwwk.', '.kkkkk.']
+    doc: ['.kkkk..', '.kwwkk.', '.kwwwk.', '.kbbbk.', '.kwwwk.', '.kkkkk.'],
+    // 4차: 감정 말풍선
+    laugh: ['.......', '.k...k.', 'k.k.k.k', '.......', '.kkkkk.', '..kRk..'],
+    cry: ['.......', 'kk...kk', '.......', 'l.....l', 'l.kkk.l', 'l.k.k.l'],
+    sweat: ['....l..', '...lB..', '..lBBB.', '..lBBB.', '..BBBB.', '...BB..'],
+    idea: ['..aaa..', '.aAAAa.', '.aAAAa.', '..aAa..', '..sss..', '...s...'],
+    angry: ['.r...r.', 'rr...rr', '.......', '.......', 'rr...rr', '.r...r.'],
+    sleepy: ['zzzz...', '...z...', '..z..zz', '.z....z', 'zzzz.z.', '.....zz'],
+    music: ['.ppppp.', '.p...p.', '.p...p.', '.p...p.', 'pp..pp.', 'pp..pp.'],
+    cam: ['.kk..A.', 'kkkkkkk', 'kk...kk', 'k..l..k', 'kk...kk', 'kkkkkkk']
   };
   function bubble(kind) {
     var key = 'b' + kind; if (cache[key]) return cache[key];
-    var map = { k: C.night1, w: C.white, W: C.slate5, r: C.red2, R: C.pink, a: C.amb1, A: C.amb2, b: C.blue1, g: C.board2, G: C.board3, z: C.night3, P: C.red1 };
+    var map = { k: C.night1, w: C.white, W: C.slate5, r: C.red2, R: C.pink, a: C.amb1, A: C.amb2, b: C.blue1, g: C.board2, G: C.board3, z: C.night3, P: C.red1,
+      l: C.blue2, B: C.blue1, s: C.slate3, p: C.plum };
     var s = ISO.grid(BUB, map);
     var inner = ISO.grid(BUB_IN[kind] || BUB_IN.dots, map);
     var b = new ISO.Buf(s.w, s.h); b.blit(s, 0, 0); b.blit(inner, 3, 2);
     return (cache[key] = { w: s.w, h: s.h, d: b.d, ax: 5, ay: 11 });
   }
 
-  root.PEOPLE = { kid: kid, teacher: teacher, parent: parent, adult: adult, bubble: bubble, bubbleKinds: Object.keys(BUB_IN) };
+  /* 아무 사람 그림 위에 모자를 씌운다: 'g' 학사모, 'h' 노란 안전모, 'w' 흰 안전모. 맨 윗줄 가운데를 찾아 그 위에 얹는다(그림이 위로 늘어남). */
+  var HATS = {
+    g: { rows: ['.kkkkkkkkkkkk.', 'kGGGGGGGGGGGGk', '.kkGGGGGGGGkka', '...kGGGGGGk..a', '...kkkkkkkk..A'], map: { k: C.night0, G: C.night1, a: C.amb2, A: C.amb3 }, down: 3 },
+    h: { rows: ['....kkkkk....', '..kkyYYyykk..', '.kyYYyyyyyyk.', '.kyyyyyyyyyk.', 'kyyyyyyyyyyyk', 'kkkkkkkkkkkkk'], map: { k: C.amb0, y: C.amb2, Y: C.amb3 }, down: 4 },
+    w: { rows: ['....kkkkk....', '..kkwWWwwkk..', '.kwWWwwwwwwk.', '.kwwwwwwwwwk.', 'kwwwwwwwwwwwk', 'kkkkkkkkkkkkk'], map: { k: C.slate2, w: C.slate6, W: C.white }, down: 4 }
+  };
+  function withHat(s, kind) {
+    var H = HATS[kind]; if (!s || !H) return s;
+    s._hat = s._hat || {}; if (s._hat[kind]) return s._hat[kind];
+    var top = -1, l = s.w, r = -1;
+    for (var y = 0; y < s.h && top < 0; y++) for (var x = 0; x < s.w; x++) if (s.d[y * s.w + x]) { top = y; break; }
+    if (top < 0) return s;
+    for (var y2 = top; y2 < Math.min(s.h, top + 4); y2++) for (var x2 = 0; x2 < s.w; x2++) if (s.d[y2 * s.w + x2]) { if (x2 < l) l = x2; if (x2 > r) r = x2; }
+    var hat = ISO.grid(H.rows, H.map), cx = (l + r + 1) >> 1;
+    var up = Math.max(0, hat.h - H.down - top), w = Math.max(s.w, cx + hat.w), out = new ISO.Buf(w, s.h + up);
+    out.blit(s, 0, up);
+    out.blit(hat, cx - (hat.w >> 1), top + up - (hat.h - H.down));
+    var n = { w: w, h: s.h + up, d: out.d, ax: s.ax, ay: s.ay + up, cut: s.cut ? s.cut + up : s.cut };
+    return (s._hat[kind] = n);
+  }
+
+  root.PEOPLE = { withHat: withHat, kid: kid, teacher: teacher, parent: parent, adult: adult, bubble: bubble, bubbleKinds: Object.keys(BUB_IN) };
 })(typeof window !== 'undefined' ? window : globalThis);

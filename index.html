@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>잡 타이쿤</title>
-<meta name="description" content="교사, 직장 병행 연구자, 반도체 분석실 사원의 첫해부터 마지막 해까지 걸어 보는 도트 경영 게임입니다.">
+<meta name="description" content="교사, 직장 병행 연구자, 반도체 분석실 사원, 프리랜서 강사의 첫해부터 마지막 해까지 걸어 보는 도트 경영 게임입니다.">
 <meta property="og:title" content="잡 타이쿤">
-<meta property="og:description" content="교사, 직장 병행 연구자, 반도체 분석실 사원의 첫해부터 마지막 해까지 걸어 보는 도트 경영 게임입니다.">
+<meta property="og:description" content="교사, 직장 병행 연구자, 반도체 분석실 사원, 프리랜서 강사의 첫해부터 마지막 해까지 걸어 보는 도트 경영 게임입니다.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://emelmusekor.github.io/job-tycoon/og.png">
 <link rel="icon" type="image/png" href="favicon.png">
@@ -26,6 +26,8 @@
 <script src="teacher/scene.js"></script>
 <script src="researcher/scene.js"></script>
 <script src="tem/scene.js"></script>
+<script src="lecturer/data.js"></script>
+<script src="lecturer/scene.js"></script>
 <script src="engine/picker.js"></script>
 <script>
 (function () {
@@ -37,8 +39,8 @@
     recordsHead: '지난 기록',
     records: recs.slice(-4).reverse().map(function (r) { return (r.modeName || '') + ' · ' + r.title + (r.date ? ' · ' + r.date : ''); }),
     tree: TP['큰 나무'], lamp: RP['가로등'],
-    tri: [{ X: 0, Y: 0 }, { X: 298, Y: 174 }, { X: 124, Y: -124 }],
-    stack: [{ X: 0, Y: 0 }, { X: 214, Y: 214 }, { X: 428, Y: 428 }],
+    tri: [{ X: 0, Y: 0 }, { X: 236, Y: 236 }, { X: 124, Y: -124 }, { X: 360, Y: 112 }], // 화면에서 두 줄 두 칸
+    stack: [{ X: 0, Y: 0 }, { X: 250, Y: 250 }, { X: 500, Y: 500 }, { X: 750, Y: 750 }],
     modes: [
       { id: 'teacher', def: TEACHER_SCENE, href: 'teacher/', name: FP_DATA.T.title, sub: FP_DATA.T.sub, pop: { kids: 12, tx: 12, ty: 66 },
         state: { desks: 1, rule: 1, prep: 1, lesson: 1, board: 5, eval: 1, guide: 1, parent: 1, neis: 1, stage: 4, art: 7 } },
@@ -46,7 +48,10 @@
         state: { books: 1, lamp: 1, laptop: 1, postit: 1, stats: 1, ms: 1, mail: 1, review: 1, shelf: 3, thermos: 1, whiteboard: 1, poster: 1, badge: 2, calendar: 1, plant: 1, offprints: 2 } },
       { id: 'tem', def: TEM_SCENE, href: 'tem/', name: TEM_DATA.T.title, sub: TEM_DATA.T.sub,
         state: { intake: 1, airshower: 1, fib: 1, holder: 1, column: 1, console: 1, metro: 1, report: 1, logboard: 1, restchair: 1, shelf: 1, certframe: 1, teamboard: 1, scope2: 1 } }
-    ]
+    ].concat(window.LECTURER_SCENE ? [
+      { id: 'lecturer', def: LECTURER_SCENE, href: 'lecturer/', name: LECTURER_DATA.T.title, sub: '프리랜서 강사, 첫 수업부터 스무 해까지',
+        state: { notice: 1, apply: 1, interview: 1, plan: 1, pack: 1, teach: 1, bill: 1, renew: 1, busstop: 1, planboard: 1, cartrack: 1, namewall: 1, shelf: 1, groupboard: 1, stage: 2 } }
+    ] : [])
   });
 })();
 </script>

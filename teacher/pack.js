@@ -78,7 +78,7 @@
       { id: 'staff', name: T.staff || '교직원 신뢰', icon: 'team', max: 100, start: 50 }
     ],
     CNT: [
-      { id: 'hobong', name: T.hobong, icon: 'hobong', start: 9, unit: '호봉' }, { id: 'perf', name: '근무성적', start: 0 },
+      { id: 'hobong', name: T.hobong, icon: 'growth', start: 9, unit: '호봉' }, { id: 'perf', name: '근무성적', start: 0 },
       { id: 'train', name: '연수', start: 0 }, { id: 'res', name: '연구실적', start: 0 }, { id: 'bonus', name: '가산점', start: 0 },
       { id: 'taught', name: T.taughtSum, start: 0 }
     ],
@@ -89,7 +89,7 @@
       pendingStress: B.pendingStress * 1.2, rates: B.rates, monthBusy: B.monthBusy, overlapFrom: 4, overlapRate: 0.15,
       sickWeeks: 3, sickHp: 50, sickRegen: 12, leaveHp: B.leaveHp, leaveTo: 'year', yearHp: 75, firstBusy: 1.4,
       // 사람 속도(1× 한 주 2.5초)에 맞춘 값: 일은 한 주 0.32개 안팎, 한 주에 하나까지, 마감 지난 일은 처리할 때까지 매주 무겁다
-      rateMul: 0.4, rateCap: 0.32, pileAt: 2, overStress: 0, overSteps: [8, 14, 20, 26], drift: { ids: ['kid', 'par', 'staff'], to: 60, rate: 0.03 },
+      rateMul: 0.4, rateCap: 0.32, pileAt: 2, overStress: 0, overSteps: [4, 8, 14, 22], drift: { ids: ['kid', 'par', 'staff'], to: 60, rate: 0.03 },
       missMul: 1.5, cardMul: 0.9, slots: 3, tutFx: { hp: -3, skill: 2 },
       low: [{ res: 'kid', below: B.chaosAt, task: 'guide', add: B.chaosRate }, { res: 'par', below: B.complainAt, task: 'parent', add: B.chaosRate }]
     },
@@ -306,17 +306,17 @@
       choices: [{ label: '저녁 상담 주간을 연다', fx: { hp: -8, par: 18 } }, { label: '알림장에 한 주 소식을 꼬박꼬박 적는다', fx: { hp: -3, par: 9 } }] }
   ];
   P.GOALS = {
-    y1: gl(T.kid + ' 56', function (S) { return S.res.kid; }, 56),
+    y1: gl(T.kid + ' 58', function (S) { return S.res.kid; }, 58),
     y2: gl(T.par + ' 60', function (S) { return S.res.par; }, 60),
-    y3: gl(T.goalGood.replace('{n}', 9), good, 9),
-    y4: gl(T.skill + ' 3' + T.stage, lv, 3),
-    y5: gl(T.kid + ' 62', function (S) { return S.res.kid; }, 62),
-    y8: gl((T.staff || '교직원 신뢰') + ' 60', function (S) { return S.res.staff; }, 60),
+    y3: gl(T.goalGood.replace('{n}', 10), good, 10),
+    y4: gl(T.par + ' 62', function (S) { return S.res.par; }, 62),
+    y5: gl(T.kid + ' 70', function (S) { return S.res.kid; }, 70),
+    y8: gl((T.staff || '교직원 신뢰') + ' 70', function (S) { return S.res.staff; }, 70),
     y11: gl(T.skill + ' 4' + T.stage, lv, 4),
     y15: gl(T.par + ' 64', function (S) { return S.res.par; }, 64),
     y20: gl(T.goalGood.replace('{n}', 11), good, 11),
-    y25: gl(T.skill + ' 5' + T.stage, lv, 5),
-    y30: gl(T.kid + ' 68', function (S) { return S.res.kid; }, 68),
+    y25: gl(T.par + ' 72', function (S) { return S.res.par; }, 72),
+    y30: gl(T.kid + ' 72', function (S) { return S.res.kid; }, 72),
     last: gl(T.skill + ' 6' + T.stage, lv, 6)
   };
   P.yearTitle = function (st) { return st.year + T.year; };
@@ -325,6 +325,9 @@
   P.populate = function (S, fresh) { return { kids: S.scene.desks ? 12 : 0, entering: fresh ? 12 : 0, tx: 12, ty: 66 }; };
   P.SPOT = { doc: 'deskSpot', neis: 'deskSpot', eval: 'deskSpot', prep: 'deskSpot', parent: 'tableSpot', guide: 'boardSpot', lesson: 'boardSpot', rule: 'boardSpot', seat: 'boardSpot' };
 
+  // 4차: 지갑·가게·사람·주말·행사 날·사진첩(내용은 TEACHER_MORE, 없으면 꺼짐)
+  P.MORE = root.TEACHER_MORE || null;
+  H.dayOk = function (S, d) { return d.dress !== 'grad' || S.assign.grade === 'g6'; }; // 졸업식은 6학년 담임인 해에만
   root.TEACHER_PACK = P;
   if (isNode) module.exports = P;
 })(typeof window !== 'undefined' ? window : globalThis);

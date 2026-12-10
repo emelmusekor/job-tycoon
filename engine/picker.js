@@ -35,9 +35,9 @@
       miny = Math.min(miny, (a.X + a.Y) / 2 - 64); maxy = Math.max(maxy, (a.X + a.Y + 240) / 2 + 44);
     });
     var top = narrow ? 150 : 96, bw = maxx - minx, bh = maxy - miny;
-    // 가로에 맞는 가장 큰 정수 배율. 세로가 넘치면 화면을 내려 본다(1.45배까지).
-    var s = Math.max(1, Math.floor(W / bw));
-    while (s > 1 && bh * s + top + 40 > H * 1.45) s--;
+    // 가로에 맞는 가장 큰 정수 배율. 넓은 화면(1200 이상)은 건물이 한 화면에 다 들어오게, 그보다 좁으면 1.45배까지 내려 본다.
+    var s = Math.max(1, Math.floor(W / bw)), room = W >= 1200 ? H : H * 1.45;
+    while (s > 1 && bh * s + top + 40 > room) s--;
     this.scale = s;
     var t = top / s;
     this.W = Math.ceil(W / s); this.H = Math.max(Math.ceil(H / s), Math.ceil(bh + t + 40 / s));
@@ -93,6 +93,102 @@
     for (var X = -300; X < 900; X += 96) {
       if (tree) this.props.push({ spr: tree, X: X + (hs(X, 7) * 30 | 0), Y: this.road[1] + 52, Z: 0 });
       if (lamp) this.props.push({ spr: lamp, X: X + 48, Y: this.walk[1] + 2, Z: 0 });
+    }
+    this.fill();
+  };
+  /* ---- 빈 잔디 채우기(A): 방·길·이름표를 비켜 나무·덤불·벤치·꽃밭·주차한 차·노는 아이 ---- */
+  var FILLS = {};
+  function fillSpr(k) {
+    if (FILLS[k]) return FILLS[k];
+    var P = new ISO.Painter(80), R = PAL.R, s;
+    if (k === 'bush') {
+      s = ISO.grid(['.....kkkkk.......', '...kkGGHGGkk.kk..', '..kGGHHGGgGGkGGk.', '.kGgGGGGgGGgGHGGk', 'kGGGgGGGGGgGGGgGk', 'kgGGGgGGgGGGgGggk', '.kggGGggGGgggGgk.', '..kkggggggggkkk..', '....kkkkkkkk.....'], { k: C.leaf0, g: C.leaf1, G: C.leaf2, H: C.leaf3 });
+      s.ax = 8; s.ay = 8;
+    } else if (k === 'bench') {
+      P.box(0, 0, 0, 1, 1, 3, R.dark, { noHL: true }); P.box(14, 0, 0, 1, 1, 3, R.dark, { noHL: true });
+      P.box(-1, 0, 3, 17, 4, 1, R.wood); P.box(-1, 0, 4, 17, 1, 4, R.wood);
+      s = P.sprite();
+    } else if (k.indexOf('car') === 0) {
+      var col = [R.blue, R.red, { hl: C.white, top: C.slate6, left: C.slate5, right: C.slate4, line: C.slate2 }, R.amber][+k.slice(3) % 4];
+      [[2, -1], [14, -1], [2, 9], [14, 9]].forEach(function (w) { P.box(w[0], w[1], 0, 4, 1, 3, R.dark); });
+      P.box(0, 0, 2, 20, 9, 5, col);
+      P.box(4, 1, 7, 11, 7, 4, col, { paint: function (f, u, v) { return f !== 'top' && v > 0 ? C.blue1 : null; } });
+      s = P.sprite();
+    } else if (k === 'picnic') {
+      [[0, 0], [12, 0], [0, 10], [12, 10]].forEach(function (l) { P.box(l[0], l[1], 0, 1, 1, 6, R.dark, { noHL: true }); });
+      P.box(-1, -1, 6, 15, 13, 1, R.wood);
+      P.box(2, 2, 7, 4, 3, 2, { hl: C.white, top: C.white, left: C.cream, right: C.sand3, line: C.slate3 });
+      P.box(8, 5, 7, 2, 2, 4, R.red);
+      s = P.sprite();
+    } else if (k === 'ball') {
+      s = ISO.grid(['.kk.', 'kwkw', 'wkwk', '.kk.'], { k: C.night1, w: C.white }); s.ax = 2; s.ay = 3;
+    } else if (k === 'kite') {
+      s = ISO.grid(['...r...', '..rRr..', '.rRRRr.', 'rRRyRRr', '.rRRRr.', '..rRr..', '...k...', '....k..', '...k...', '....k..', '...k...'], { r: C.red1, R: C.red2, y: C.amb3, k: C.slate4 }); s.ax = 3; s.ay = s.h - 1 + 30;
+    }
+    return (FILLS[k] = s);
+  }
+  Town.prototype.fill = function () {
+    var self = this, b = this.ground, boxes = [], polys = [];
+    this.modes.forEach(function (m) { // 방 모양(바닥 마름모 + 뒤 두 벽 높이) 둘레를 조금 넓혀 비킨다
+      var a = m.at, g = 8, L = self.scr(a.X - g, a.Y + 112 + g), Bk = self.scr(a.X - g, a.Y - g), Rt = self.scr(a.X + 128 + g, a.Y - g), F = self.scr(a.X + 128 + g, a.Y + 112 + g), up = 72;
+      polys.push([[L.x, L.y - up], [Bk.x, Bk.y - up], [Rt.x, Rt.y - up], [Rt.x, Rt.y], [F.x, F.y + 4], [L.x, L.y]]);
+      boxes.push([F.x - 60, F.y - 6, F.x + 20, F.y + 30]);   // 이름표 자리
+    });
+    function inPoly(x, y, P) {
+      var c = false;
+      for (var i = 0, j = P.length - 1; i < P.length; j = i++) if (((P[i][1] > y) !== (P[j][1] > y)) && (x < (P[j][0] - P[i][0]) * (y - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0])) c = !c;
+      return c;
+    }
+    var top = (this.narrow ? 150 : 96) / this.scale;
+    function freeBox(x0, y0, x1, y1) {
+      if (y0 < top) return false;
+      for (var i = 0; i < boxes.length; i++) { var q = boxes[i]; if (x1 > q[0] && x0 < q[2] && y1 > q[1] && y0 < q[3]) return false; }
+      for (var k = 0; k < polys.length; k++) {
+        var P = polys[k];
+        for (var sy = 0; sy <= 4; sy++) for (var sx = 0; sx <= 4; sx++) if (inPoly(x0 + (x1 - x0) * sx / 4, y0 + (y1 - y0) * sy / 4, P)) return false;
+        for (var v = 0; v < P.length; v++) if (P[v][0] > x0 && P[v][0] < x1 && P[v][1] > y0 && P[v][1] < y1) return false;
+      }
+      return true;
+    }
+    function onGrass(X, Y, m) {
+      var all = self.R.concat(self.P);
+      for (var i = 0; i < all.length; i++) { var r = all[i]; if (X > r[0] - m && X < r[0] + r[2] + m && Y > r[1] - m && Y < r[1] + r[3] + m) return false; }
+      return true;
+    }
+    function put(spr, X, Y, pad) {
+      var p = self.scr(X, Y, 0), x0 = p.x - spr.ax, y0 = p.y - spr.ay;
+      if (x0 + spr.w < 0 || x0 > self.W || y0 > self.H || y0 + spr.h < 0) return false;
+      if (!freeBox(x0 - (pad || 0), y0 - (pad || 0), x0 + spr.w + (pad || 0), y0 + spr.h + (pad || 0))) return false;
+      boxes.push([x0, y0, x0 + spr.w, y0 + spr.h]);
+      self.props.push({ spr: spr, X: X, Y: Y, Z: 0 });
+      return true;
+    }
+    function flowers(X, Y) { // 땅에 꽃밭(마름모)
+      for (var j = -6; j <= 6; j++) for (var i = -6; i <= 6; i++) {
+        if (Math.abs(i) + Math.abs(j) > 7) continue;
+        var p = self.scr(X + i, Y + j, 0); if (p.x < 0 || p.y < 0 || p.x >= b.w || p.y >= b.h) continue;
+        var e = Math.abs(i) + Math.abs(j) === 7, h = hs(X + i, Y + j);
+        b.d[p.y * b.w + p.x] = hx(e ? C.wood1 : h < 0.25 ? C.pink : h < 0.4 ? C.amb3 : h < 0.5 ? C.white : C.leaf1);
+      }
+    }
+    var span = 1600;
+    // 큰길 가 주차 칸: 길 건너편
+    var ry = this.road[1] + 30 + 10;
+    for (var X = -380, n = 0; X < 1100; X += 30, n++) if (hs(X, 11) < 0.35 && onGrass(X, ry + 6, 2)) put(fillSpr('car' + n), X, ry + 6, 0);
+    // 격자로 훑으며 채운다
+    for (var gY = -700; gY < span; gY += 34) for (var gX = -800; gX < span; gX += 34) {
+      var jx = (hs(gX, gY) * 16 | 0) - 8, jy = (hs(gY, gX) * 16 | 0) - 8, X = gX + jx, Y = gY + jy, h = hs(gX + 3, gY + 5);
+      if (!onGrass(X, Y, 10)) continue;
+      var p = this.scr(X, Y, 0); if (p.x < -40 || p.x > this.W + 40 || p.y < -20 || p.y > this.H + 60) continue;
+      if (h < 0.36) { if (this.opt.tree) put(this.opt.tree, X, Y, 2); }
+      else if (h < 0.52) put(fillSpr('bush'), X, Y, 1);
+      else if (h < 0.61) { if (freeBox(p.x - 14, p.y - 8, p.x + 14, p.y + 8)) { flowers(X, Y); boxes.push([p.x - 14, p.y - 8, p.x + 14, p.y + 8]); } }
+      else if (h < 0.67) { if (put(fillSpr('bench'), X, Y, 2) && hs(X, 1) < 0.6) put(PEOPLE.adult({ hair: C.wood1, Hair: C.wood0, cloth: [C.pink, C.blue2, C.amb2][(X >> 3) % 3 & 3] || C.pink, Cloth: C.slate2, pants: C.night2, Pants: C.night1 }, 'front0'), X - 5, Y + 4, 0); }
+      else if (h < 0.71) put(fillSpr('picnic'), X, Y, 2);
+      else if (h < 0.75) { // 공 차는 아이 둘
+        if (put(fillSpr('ball'), X, Y, 12)) { put(PEOPLE.kid(1, 2, 'front1'), X - 10, Y - 4, 0); put(PEOPLE.kid(2, 4, 'back1'), X + 10, Y + 6, 0); }
+      }
+      else if (h < 0.78) { if (put(PEOPLE.kid(3, 0, 'back0'), X + 2, Y + 2, 2)) put(fillSpr('kite'), X, Y, 0); }
     }
   };
   Town.prototype.spawnWalkers = function () {
@@ -196,8 +292,9 @@
         var s = town.plateAt(m), a = document.createElement('a');
         a.className = 'plate panel'; a.href = m.href;
         a.innerHTML = '<b>' + m.name + '</b><span>' + m.sub + '</span>';
-        a.style.left = s.x + 'px'; a.style.top = s.y + 'px';
         plates.appendChild(a);
+        var z = parseFloat(getComputedStyle(a).zoom) || 1; // 큰 화면에서 이름표를 키우면(zoom) 자리 값도 같이 커지므로 나눠 둔다
+        a.style.left = s.x / z + 'px'; a.style.top = s.y / z + 'px';
       });
     }
     place();

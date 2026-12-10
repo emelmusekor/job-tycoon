@@ -49,7 +49,7 @@
   };
   var DEF = {};
   DEF._night = false;
-  function O() { return DEF._night ? OUT.night : OUT.day; }
+  function O() { return seaO(DEF._night ? OUT.night : OUT.day); }
   /* 밤 가로등 빛 웅덩이와 방에서 새어 나온 빛: 한 단 밝힌다 */
   var LIT = {};
   LIT[C.night0] = C.night1; LIT[C.board0] = C.leaf0; LIT[C.leaf0] = C.board1; LIT[C.board1] = C.board2;
@@ -119,6 +119,21 @@
         if (X > 70 && X < 86 && Y > ROAD.y0 + 2 && Y < ROAD.y1 - 3 && ((Y >> 1) & 1)) c = o.lnW;
       }
       if (Y === ROAD.y0 - 1 || Y === ROAD.y1) c = o.pv1;
+      // 넓은 화면: 큰길 건너 주차장·마당, 오른쪽 설비 마당
+      if (Y > ROAD.y1 + 10 && Y < ROAD.y1 + 96 && X > -440 && X < -40) {
+        c = hash(X, Y) < 0.06 ? o.aspD : o.asp;
+        if (((X + 440) % 26 === 0 && ((Y - ROAD.y1 - 10) % 44) < 30) || (Y - ROAD.y1 - 10) % 44 === 40) c = o.lnW;
+        if (X === -439 || X === -41 || Y === ROAD.y1 + 11 || Y === ROAD.y1 + 95) c = o.pv1;
+      }
+      if (Y > ROAD.y1 + 10 && Y < ROAD.y1 + 130 && X >= -20 && X < 340) {
+        c = ((X >> 4) + (Y >> 4)) & 1 ? o.conc : o.concL;
+        if ((X & 15) === 0 || (Y & 15) === 0) c = o.concD;
+      }
+      if (X > RW + 110 && X < 460 && Y > -60 && Y < ROAD.y0 - 8) {
+        c = ((X >> 4) + (Y >> 4)) & 1 ? o.conc : o.concL;
+        if ((X & 15) === 0 || (Y & 15) === 0) c = o.concD;
+        if (Y > 30 && Y < 44) c = (X >> 3) & 1 ? o.lnY : o.asp;
+      }
       // 보도(방과 큰길 사이, 샛길 옆)
       if ((Y >= RD + 6 && Y < ROAD.y0 - 1 && X > SIDE.x1) || (X > SIDE.x1 && X < -10 && Y > -24 && Y < ROAD.y0 && X < -40)) {
         c = (((X >> 3) + (Y >> 3)) & 1) ? o.pv0 : o.pv1;
@@ -881,6 +896,7 @@
     return P.sprite();
   }
   function hedge(o, len, axis) {
+    if (SEASON === 'spring') o = DEF._night ? OUT.night : OUT.day;   // 울타리 나무는 봄에도 초록
     var P = new ISO.Painter(300);
     var M = { hl: o.lf3, top: o.lf2, left: o.lf1, right: o.lf0, line: o.lf0 };
     var paint = function (f, u, v) { if (f === 'top' && hash(u, v) < 0.18) return o.lf3; if (f !== 'top' && hash(u * 3, v) < 0.2) return o.lf0; return null; };
@@ -1041,13 +1057,295 @@
   function anim(prefix, n, ms, fn) { // 시간에 따라 바뀌는 그림
     return function (now) { var k = Math.floor(now / ms) % n; return once(prefix + k, function () { return fn(k); }); };
   }
+
+  /* ============ 4차: 계절·꾸미기·행사 날·사람 ============ */
+  var SEASON = null, DRESS = null;
+  function MM(hl, top, left, right, line) { return { hl: hl, top: top, left: left, right: right, line: line }; }
+  var SEA = {
+    day: {
+      spring: { g3: C.pink, fl: C.pink, fl2: C.white, lf0: C.red1, lf1: C.pink, lf2: C.pink, lf3: C.white },
+      summer: { g1: C.leaf0, g2: C.leaf1, g3: C.leaf2, lf0: C.night1, lf1: C.leaf0, lf2: C.leaf1, lf3: C.leaf2 },
+      fall: { g1: C.wood2, g2: C.leaf1, g3: C.amb1, fl: C.red1, lf0: C.wood0, lf1: C.red1, lf2: C.amb1, lf3: C.amb2 },
+      winter: { g0: C.slate4, g1: C.slate5, g2: C.white, g3: C.slate6, fl: C.slate5, fl2: C.white, lf0: C.slate2, lf1: C.slate4, lf2: C.slate6, lf3: C.white }
+    },
+    night: {
+      spring: { g3: C.plum, fl: C.plum, lf1: C.plum, lf2: C.lilac, lf3: C.pink },
+      summer: { lf1: C.night0, lf2: C.board0 },
+      fall: { g3: C.wood1, lf1: C.wood0, lf2: C.red0, lf3: C.wood1 },
+      winter: { g0: C.night2, g1: C.night3, g2: C.slate3, g3: C.slate4, fl: C.slate3, fl2: C.slate4, lf0: C.night1, lf1: C.night3, lf2: C.slate3, lf3: C.slate4 }
+    }
+  };
+  var seaCache = {};
+  function seaO(base) {
+    if (!SEASON) return base;
+    var k = (DEF._night ? 'n' : 'd') + SEASON;
+    if (!seaCache[k]) { var o = Object.assign({}, base), m = SEA[DEF._night ? 'night' : 'day'][SEASON] || {}; Object.keys(m).forEach(function (x) { o[x] = m[x]; }); seaCache[k] = o; }
+    return seaCache[k];
+  }
+  /* --- 꾸미기 물건 --- */
+  function succulentSpr() {
+    var P = new ISO.Painter(40);
+    P.box(0, 0, 0, 4, 4, 3, MM(C.amb3, C.amb2, C.wood2, C.wood1, C.wood0));
+    var s = ISO.grid(['.k.k.', 'kGkGk', 'kgGgk', '.kgk.'], { k: C.leaf0, g: C.leaf1, G: C.leaf3 });
+    P.b.blit(s, P.ox - 2, P.oy - 6 - s.h + 1);
+    return P.sprite();
+  }
+  function miniSpr() { // 책상 위 작은 현미경
+    var P = new ISO.Painter(50);
+    P.box(0, 0, 0, 6, 6, 1, DK);
+    cyl(P, 3, 3, 1, 2, 7, EQ, { paint: function (t, kk) { return kk === 3 ? C.blue2 : null; } });
+    cyl(P, 3, 3, 8, 1, 3, ST);
+    return P.sprite();
+  }
+  function crewFn(u, v, W, H) { // 방진복 네 사람: 눈만 보인다
+    if (u === 0 || v === 0 || u === W - 1 || v === H - 1) return C.wood1;
+    if (u === 1 || v === H - 2) return C.amb3;
+    var x = (u - 2) % 4, i = Math.floor((u - 2) / 4), hood = [C.amb2, C.blue2, C.leaf2, C.red2][i % 4];
+    if (u - 2 >= 16) return C.blue3;
+    if (v >= 2 && v <= 7) { if (x === 3) return C.blue3; if (v === 2) return hood; if (v === 4 && (x === 0 || x === 2)) return C.night0; if (v === 4) return C.skin2; return C.white; }
+    return C.blue3;
+  }
+  function calFn(u, v, W, H) {
+    if (u === 0 || u === W - 1 || v === 0 || v === H - 1) return C.slate2;
+    if (v < 3) return C.blue1;
+    var c = [C.amb3, C.blue3, C.night3, C.leaf3][Math.floor((v - 3) / 2) % 4];
+    if (u === 3 && v === 7) return C.red2;
+    if (((u === 2 || u === 4) && v === 7) || (u === 3 && (v === 6 || v === 8))) return C.red2;
+    return (u + v) % 3 === 0 ? c : C.white;
+  }
+  function snackSpr() {
+    var P = new ISO.Painter(50);
+    P.box(0, 0, 0, 7, 5, 4, MM(C.cream, C.sand3, C.wood3, C.wood2, C.wood1), { paint: function (f, u, v) { return f === 'left' && v === 2 && u > 1 && u < 5 ? C.red2 : null; } });
+    P.box(1, 1, 4, 2, 1, 2, R.red); P.box(3, 2, 4, 2, 1, 3, R.amber); P.box(5, 1, 4, 1, 2, 2, R.blue);
+    return P.sprite();
+  }
+  function massagerSpr() {
+    var s = ISO.grid(['kk.....kk', 'kpk...kpk', 'kppkkkppk', '.kpppppk.', '..kkkkk..'], { k: C.night1, p: C.lilac });
+    s.ax = 4; s.ay = 4; return s;
+  }
+  function pillowSpr() {
+    var s = ISO.grid(['.kk...kk.', 'kbbk.kbbk', 'kbBbkbBbk', '.kbbbbbk.', '..kkkkk..'], { k: C.blue0, b: C.blue2, B: C.blue3 });
+    s.ax = 4; s.ay = 4; return s;
+  }
+  function radioSpr() {
+    var P = new ISO.Painter(50);
+    P.box(0, 0, 0, 4, 8, 5, R.red, { paint: function (f, u, v) { if (f === 'right' && u > 0 && u < 4 && v > 0 && v < 4) return (u + v) % 2 ? C.night1 : C.slate3; if (f === 'right' && u === 6 && v === 2) return C.amb3; return null; } });
+    P.box(1, 1, 5, 1, 1, 6, ST, { noHL: true });
+    return P.sprite();
+  }
+  function bearSpr() { // 방진복 입은 곰: 두건에 귀, 눈만
+    var s = ISO.grid(['.kk...kk.', 'kwwkkkwwk', 'kwwwwwwwk', 'kwsesesWk', 'kwsssssWk', 'kwwwbwwWk', 'kwwwbwwWk', '.kwwwwWk.', 'kwWkkkWwk', 'kkk...kkk'], { k: C.slate2, w: C.white, W: C.slate5, s: C.wood2, e: C.night0, b: C.blue2 });
+    s.ax = 4; s.ay = 9; return s;
+  }
+  function bootsSpr() {
+    var P = new ISO.Painter(40);
+    [0, 4].forEach(function (y) { P.box(0, y, 0, 6, 3, 2, MM(C.amb3, C.amb2, C.amb1, C.amb0, C.night0)); P.box(0, y, 2, 3, 3, 4, MM(C.slate4, C.slate3, C.slate2, C.slate1, C.night0)); });
+    return P.sprite();
+  }
+  function bikeSpr() {
+    var s = ISO.grid([
+      '.......kk.......', '...kkk..k.......', '....k....kkkk...', '....kk..k...k...', '...k.kkkkkkk.k..', '..kkk.k...k..kk.',
+      '.k...kkk.k..k..k', 'k..r..k.kk.k..r.k', 'k.rRr.k.k..k.rRr.k', 'k..r..k....k..r..k', '.k...k......k...k.', '..kkk........kkk..'
+    ], { k: C.night1, r: C.slate4, R: C.red2 });
+    s.ax = 8; s.ay = s.h - 1; return s;
+  }
+  function bikeTinted() { var s = bikeSpr(); return DEF._night ? dim(s, 0.3) : s; }
+  function vendingSpr() {
+    var P = new ISO.Painter(90);
+    P.box(0, 0, 0, 7, 11, 24, MM(C.blue3, C.blue2, C.blue1, C.blue0, C.night0), { paint: function (f, u, v) {
+      if (f !== 'right') return null;
+      if (u > 0 && u < 10 && v > 10 && v < 22) { if (v % 4 === 2) return C.slate4; var col = [C.red2, C.amb2, C.white, C.leaf2, C.wood2][(u + Math.floor(v / 4)) % 5]; return (v % 4 === 0) ? C.slate5 : col; }
+      if (u > 1 && u < 9 && v > 2 && v < 6) return C.night0;
+      if (u === 9 && v === 8) return C.mint;
+      return null;
+    } });
+    return DEF._night ? (function (s) { return s; })(P.sprite()) : P.sprite();
+  }
+  var MDECO = {
+    succulent: { slot: '조작 탁자 오른끝', X: 25, Y: 68, Z: 14, key: 18 + 6 + 40 + 16.3 },
+    mini: { slot: '공구 수레 위', X: 63, Y: 57, Z: 14, key: 56 + 5 + 56 + 4.2 },
+    crewphoto: { slot: '왼쪽 벽 높은 곳', wall: ['L', 6, 42, 20, 11, crewFn] },
+    snack: { slot: '휴게 의자 옆 작은 탁자', X: 87, Y: 103, Z: 8, key: 66 + 10 + 103 + 3.2 },
+    massager: { slot: '휴게 의자 위', X: 80, Y: 104, Z: 8, key: 66 + 10 + 103 + 3.3 },
+    bike: { slot: '방 밖 문 옆 보도', X: -6, Y: RD + 14, Z: GZ, key: -6 + RD + 14 + 1, out: true },
+    bearsuit: { slot: '철망 선반 맨 위', X: 120, Y: 34, Z: 33, key: 118 + 5 + 22 + 9.2 },
+    vending: { slot: '방 밖 오른쪽 잔디 가', X: RW + 8, Y: 36, Z: GZ, key: RW + 8 + 36 + 10, out: true },
+    boots: { slot: '문 앞 바깥 매트', X: 24, Y: RD + 3, Z: GZ, key: 24 + RD + 3 + 1, out: true },
+    pillow: { slot: '휴게 의자 위', X: 71, Y: 104, Z: 8, key: 66 + 10 + 103 + 3.25 },
+    radio: { slot: '철망 선반 맨 위', X: 119, Y: 23, Z: 33, key: 118 + 5 + 22 + 9.1 },
+    calendar: { slot: '오른쪽 벽 기록판 위', wall: ['R', 94, 43, 9, 12, calFn] }
+  };
+  function mDecoSpr(id) {
+    var d = MDECO[id]; if (!d) return null;
+    if (d.wall) return once('dw' + id, function () { var w = d.wall; return ISO.wallItem('d', w[0], w[1], w[2], w[3], w[4], w[5]).spr; });
+    var F = { succulent: succulentSpr, mini: miniSpr, snack: snackSpr, massager: massagerSpr, bike: bikeSpr, bearsuit: bearSpr, vending: vendingSpr, boots: bootsSpr, pillow: pillowSpr, radio: radioSpr }[id];
+    return once('d_' + id + (d.out && DEF._night ? 'n' : ''), function () { var s = F(); return d.out && DEF._night ? dim(s, 0.35) : s; });
+  }
+  function mDecoObjects(st, o) {
+    (st.deco || []).forEach(function (id) {
+      var d = MDECO[id]; if (!d) return;
+      if (d.wall) { var w = d.wall, it = once('dwi' + id, function () { return ISO.wallItem('deco_' + id, w[0], w[1], w[2], w[3], w[4], w[5]); }); var c = Object.assign({}, it); c.quiet = true; o.push(c); return; }
+      var x = { id: 'deco_' + id, spr: mDecoSpr(id), X: d.X, Y: d.Y, Z: d.Z || 0, key: d.key, quiet: true };
+      if (d.Z === GZ || !d.Z) x.shadow = id === 'vending' ? [6, 3, 0, 1] : [4, 2];
+      if (id === 'radio') { x.quiet = false; x.after = function (b, p, now) { if (Math.floor(now / 400) % 3 === 0) return; var k = Math.floor(now / 400) % 2; b.px(p.x + 6 + k, p.y - 14 - k, C.blue3); b.px(p.x + 8 + k, p.y - 16 - k * 2, C.amb3); }; }
+      o.push(x);
+    });
+  }
+  function decoIconM(id) {
+    var spr = mDecoSpr(id), b = new ISO.Buf(24, 24);
+    if (spr) {
+      var bx0 = spr.w, by0 = spr.h, bx1 = -1, by1 = -1;
+      for (var yy = 0; yy < spr.h; yy++) for (var xx = 0; xx < spr.w; xx++) if (spr.d[yy * spr.w + xx]) { if (xx < bx0) bx0 = xx; if (xx > bx1) bx1 = xx; if (yy < by0) by0 = yy; if (yy > by1) by1 = yy; }
+      var bw = bx1 - bx0 + 1, bh = by1 - by0 + 1, up = Math.max(bw, bh) <= 11 ? 2 : 1, k = Math.max(1, Math.ceil(Math.max(bw, bh) / 24));
+      var w = up > 1 ? bw * up : Math.floor(bw / k), h = up > 1 ? bh * up : Math.floor(bh / k), x0 = (24 - w) >> 1, y0 = (24 - h) >> 1;
+      for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) { var c = spr.d[(by0 + (up > 1 ? (y / up | 0) : y * k)) * spr.w + bx0 + (up > 1 ? (x / up | 0) : x * k)]; if (c) b.d[(y0 + y) * 24 + x0 + x] = c; }
+    }
+    return b.toCanvas();
+  }
+  /* --- 행사 날 --- */
+  function auditSign() { // 세워 둔 점검 표지판
+    var P = new ISO.Painter(70);
+    P.box(0, 0, 0, 1, 1, 18, ST, { noHL: true }); P.box(0, 10, 0, 1, 1, 18, ST, { noHL: true });
+    P.box(0, -1, 8, 1, 13, 12, MM(C.white, C.leaf2, C.leaf1, C.white, C.leaf0), { paint: function (f, u, v) {
+      if (f !== 'right') return null;
+      if (u === 0 || u === 12 || v === 0 || v === 11) return C.leaf0;
+      if ((u === 6 && v > 2 && v < 9) || (v === 6 && u > 2 && u < 10)) return C.white;
+      return C.leaf1;
+    } });
+    return P.sprite();
+  }
+  function coneSpr() {
+    var s = ISO.grid(['...k...', '..kok..', '..kwk..', '.kooOk.', '.kwwwk.', 'kooooOk', 'kkkkkkk'], { k: C.red0, o: C.amb1, O: C.red1, w: C.white });
+    s.ax = 3; s.ay = 6; return s;
+  }
+  function bannerFnM(u, v, W, H) {
+    if (v === 0 || v === H - 1) return C.amb2;
+    if (u === 0 || u === W - 1) return C.red0;
+    var t = (u * 7 + v * 3) % 11;
+    if (v > 2 && v < H - 3 && u > 3 && u < W - 4 && (u % 6 !== 0) && t < 6) return C.white;
+    if ((u === 2 || u === W - 3) && v === 3) return C.amb3;
+    return C.red1;
+  }
+  function trophySpr() {
+    var s = ISO.grid(['kkkkkkk', 'kYyyyAk', 'kYyyyAkk', '.kyyyAk.', '..kyAk..', '...kAk..', '..kyyAk.', '.kkkkkkk', '.kwwwwwk', '.kkkkkkk'], { k: C.amb0, y: C.amb3, Y: C.white, A: C.amb2, w: C.wood1 });
+    s.ax = 4; s.ay = 9; return s;
+  }
+  function plaqueStand() { // 표창 패: 이젤 위 나무 판
+    var P = new ISO.Painter(70);
+    P.box(0, 2, 0, 2, 1, 12, LW, { noHL: true }); P.box(0, 10, 0, 2, 1, 12, LW, { noHL: true });
+    P.box(1, 0, 8, 2, 14, 16, MM(C.amb3, C.wood2, C.wood1, C.wood2, C.wood0), { paint: function (f, u, v) {
+      if (f !== 'right') return null;
+      if (u < 2 || u > 11 || v < 2 || v > 13) return C.wood1;
+      if (v === 11 && u > 3 && u < 10) return C.amb2;
+      if ((v === 9 || v === 7) && u > 3 && u < 10 && u % 2) return C.wood1;
+      if (v > 2 && v < 6 && u > 5 && u < 8) return C.amb3;
+      return C.amb2;
+    } });
+    return P.sprite();
+  }
+  var LW = MM(C.wood3, C.wood2, C.wood1, C.wood0, C.night0);
+  function bouquetSpr() {
+    var s = ISO.grid(['.pwp.r.', 'pApwrAr', '.pwArw.', 'kkpwpkk', '.kgggk.', '..kgk..', '..kgk..', '..kkk..'], { p: C.pink, w: C.white, A: C.amb2, r: C.red2, g: C.leaf1, k: C.cream });
+    s.ax = 3; s.ay = 7; return s;
+  }
+  function mDressObjects(st, o) {
+    if (!DRESS) return;
+    var Q = function (id, spr, X, Y, Z, key, sh) { o.push({ id: 'dress_' + id, spr: spr, X: X, Y: Y, Z: Z, key: key, shadow: sh, quiet: true }); };
+    if (DRESS === 'audit') {
+      Q('sign1', once('asign', auditSign), 4, RD + 6, GZ, 4 + RD + 12, [3, 6]);
+      Q('cone1', once('acone', coneSpr), 26, RD + 12, GZ, 26 + RD + 13, [3, 1]); Q('cone2', once('acone', coneSpr), 48, RD + 12, GZ, 48 + RD + 13, [3, 1]);
+      Q('sign2', once('asign', auditSign), 100, 64, 0, 100 + 70, [3, 6]);
+    }
+    if (DRESS === 'contest') {
+      var it = once('cbanner', function () { return ISO.wallItem('dress_banner', 'R', 72, 47, 48, 8, bannerFnM); }); var c = Object.assign({}, it); c.quiet = true; o.push(c);
+      Q('trophy', once('trophy', trophySpr), 116, 4, 14, 112 + 7 + 2 + 5.5);
+    }
+    if (DRESS === 'award') {
+      Q('plaque', once('plaqueS', plaqueStand), 100, 64, 0, 100 + 74, [3, 7]);
+      Q('flowers', once('bouq', bouquetSpr), 24, 46, 14, 18 + 6 + 40 + 16.4);
+      Q('flowers2', once('bouq', bouquetSpr), 114, 6, 14, 112 + 7 + 2 + 5.6);
+    }
+  }
+  function mVisitor(role, host) {
+    var S = DEF.spots, w;
+    if (role === 'requester') { w = new Walker({ X: S.counterOut.X, Y: S.counterOut.Y, pose: 'back0', speed: 0.025, look: adultLook(CLOTHES.requester) }); w.Z = GZ; w.shadow = [5, 2]; w._home = { X: S.counterOut.X, Y: S.counterOut.Y, Z: GZ, pose: 'back0', flip: true }; }
+    else if (role === 'crew' || role === 'junior' || role === 'leader') {
+      var h = role === 'junior' ? { X: 52, Y: 74 } : role === 'crew' ? S.fibFront : S.counterIn;
+      w = new Walker({ X: h.X, Y: h.Y, pose: 'front0', speed: 0.03, look: suitLook(role) });
+      w._home = { X: h.X, Y: h.Y, Z: 0, pose: role === 'crew' ? 'back0' : 'front0', flip: false };
+    } else return null;
+    w.role = role; w.onHome = function (a, hh) { hh.bubble(a, role === 'requester' ? 'doc' : 'dots', 1500); };
+    return w;
+  }
+  /* --- 넓은 화면의 바깥: 식당동·저장 탱크·배관 다리·주차한 차·경비실 --- */
+  function lowBldg(o, w, d, h, kind) {
+    var P = new ISO.Painter(Math.max(160, Math.round((w + d + h) * 2.2)));
+    var MT = { hl: C.white, top: o.bTop, left: o.bL, right: o.bR, line: o.bLine };
+    P.box(0, 0, 0, w, d, h, MT, { paint: function (f, u, v) {
+      if (f === 'top') return (u % 16 === 0 || v % 16 === 0) ? o.bTopLn : null;
+      if (v < 2) return o.base;
+      if (kind === 'cafe' && f === 'left' && v > 3 && v < 13 && u % 10 > 1) return v === 4 ? o.frame : (u + v) % 7 === 0 ? o.glass2 : o.glass;
+      if (v === h - 4) return o.band;
+      var fl = (v - 3) % 12, col = u % 8;
+      if (kind !== 'tank' && fl > 4 && fl < 10 && col > 1 && col < 6) return fl === 5 ? o.frame : o.glass;
+      return null;
+    } });
+    if (kind === 'cafe') { P.box(w - 14, 4, h, 8, 8, 6, ST); P.box(6, d - 12, h, 10, 8, 4, ST); }
+    return dim(P.sprite(), 0.25);
+  }
+  function tankSpr(o, r, h) {
+    var P = new ISO.Painter(Math.max(120, (r * 2 + h) * 2));
+    var TK = { hl: C.white, top: C.slate6, left: o.bL, right: o.bR, line: o.bLine };
+    cyl(P, r, r, 0, r, h, TK, { paint: function (t, kk) { return kk === Math.round(h * 0.7) || kk === Math.round(h * 0.7) + 1 ? C.blue1 : null; } });
+    cyl(P, r, r, h, r - 2, 2, ST);
+    P.box(r - 1, 2 * r - 1, 0, 1, 1, h + 4, ST, { noHL: true });
+    return dim(P.sprite(), 0.25);
+  }
+  function pipeBridge(o, len) { // 동과 동 사이를 잇는 배관 다리
+    var P = new ISO.Painter(len * 2 + 120);
+    for (var x = 0; x <= len; x += 40) { P.box(x, 0, 0, 2, 2, 30, ST, { noHL: true }); P.box(x, -2, 30, 2, 8, 1, ST, { noHL: true }); }
+    P.box(0, -2, 31, len + 2, 2, 2, { hl: C.white, top: C.slate6, left: o.bL, right: o.bR, line: o.bLine });
+    P.box(0, 1, 31, len + 2, 2, 2, BL);
+    P.box(0, 4, 31, len + 2, 2, 2, { hl: C.amb3, top: C.amb2, left: C.amb1, right: C.amb0, line: C.night0 });
+    return dim(P.sprite(), 0.25);
+  }
+  function guardBooth(o) {
+    var P = new ISO.Painter(90);
+    P.box(0, 0, 0, 14, 12, 18, { hl: C.white, top: o.bTop, left: o.bL, right: o.bR, line: o.bLine }, { paint: function (f, u, v) { return f !== 'top' && v > 7 && v < 15 && u > 1 && u < 11 ? o.glass : null; } });
+    P.box(-2, -2, 18, 18, 16, 2, NV);
+    P.box(16, 4, 0, 60, 1, 1, { hl: C.white, top: C.red2, left: C.red1, right: C.white, line: C.red0 });
+    P.box(16, 3, 9, 50, 2, 2, { hl: C.white, top: C.white, left: C.red1, right: C.white, line: C.red0 }, { paint: function (f, u, v) { return ((u / 6) | 0) % 2 ? C.white : C.red1; } });
+    return dim(P.sprite(), 0.25);
+  }
+  var CARCOL = [R.blue, R.red, { hl: C.white, top: C.slate6, left: C.slate5, right: C.slate4, line: C.slate2 }, R.amber, { hl: C.slate4, top: C.slate3, left: C.slate2, right: C.slate1, line: C.night0 }];
+  function worldM(Q, OO) {
+    var y0 = ROAD.y1 + 10;
+    // 큰길 건너 주차장: 차들
+    for (var i = 0; i < 18; i++) {
+      var col = i % 9, row = (i / 9) | 0;
+      if (hash(i, 7) < 0.25) continue;
+      (function (i, X, Y) { Q('pcar' + i, function () { return dim(car(OO, CARCOL[i % CARCOL.length])); }, X, Y, X + Y + 10, [8, 3]); })(i, -430 + col * 44 + (row ? 0 : 2), y0 + 6 + row * 44);
+    }
+    // 앞 마당: 식당동(낮게), 경비실과 차단기, 나무
+    Q('cafe', function () { return lowBldg(OO, 110, 64, 26, 'cafe'); }, 70, y0 + 44, 70 + y0 + 44 + 60);
+    Q('guard', function () { return guardBooth(OO); }, -36, y0 + 4, -36 + y0 + 14);
+    [[20, y0 + 20, 1], [210, y0 + 30, 0], [250, y0 + 90, 1], [-10, y0 + 100, 0], [300, y0 + 4, 1]].forEach(function (t, k) { Q('ftree' + k, function () { return tree(OO, !!t[2]); }, t[0], t[1], t[0] + t[1] + 2, t[2] ? [12, 4] : [7, 3]); });
+    // 오른쪽 설비 마당: 저장 탱크, 낮은 동
+    Q('tank1', function () { return tankSpr(OO, 16, 46); }, RW + 130, -40, RW + 130 - 40 + 32);
+    Q('tank2', function () { return tankSpr(OO, 12, 36); }, RW + 180, -30, RW + 180 - 30 + 24);
+    Q('util', function () { return lowBldg(OO, 70, 50, 32, 'tank'); }, RW + 140, 60, RW + 140 + 60 + 60);
+    Q('car9', function () { return dim(car(OO, CARCOL[2])); }, RW + 240, 20, RW + 240 + 30, [8, 3]);
+    // 공장 동 앞 배관 다리(뒤 작업 도로 위)
+    Q('pipe', function () { return pipeBridge(OO, 280); }, -40, -82, -1600);
+    [[230, -20, 1], [RW + 100, 100, 0], [-200, y0 + 110, 1], [-120, y0 + 104, 0]].forEach(function (t, k) { Q('rtree' + k, function () { return t[2] ? tree(OO, true) : pine(OO); }, t[0], t[1], t[0] + t[1] + 2, t[2] ? [12, 4] : [5, 2]); });
+  }
   var busObj = { X: -300 };
   function objects(st) {
     var o = [], n = DEF._night ? 'n' : 'd', OO = O();
     var rkey = 'room' + ['logboard', 'certframe', 'plaque', 'teamboard', 'scope2', 'autoMetro'].map(function (k) { return st[k] ? 1 : 0; }).join('');
     o.push({ id: 'room', spr: once(rkey, function () { return roomSprite(st); }), X: 0, Y: 0, key: -999, quiet: true });
     // 바깥
-    var Q = function (id, fn, X, Y, key, sh) { o.push({ id: id, spr: once(id + n, fn), X: X, Y: Y, Z: GZ, key: key, quiet: true, shadow: sh }); };
+    var Q = function (id, fn, X, Y, key, sh) { o.push({ id: id, spr: once(id + n + (SEASON || ''), fn), X: X, Y: Y, Z: GZ, key: key, quiet: true, shadow: sh }); };
     Q('fab', function () { return fab(OO); }, -300, -140, -3000);
     Q('annex', function () { return annex(OO); }, -250, -40, -2500);
     Q('treeB1', function () { return tree(OO, true); }, -30, -40, -1500, [12, 4]);
@@ -1077,8 +1375,9 @@
       sprite: function (now) {
         var per = 26000, t = (now % per) / per, X = Math.round(-420 + t * 760);
         this.X = X; this.key = X + ROAD.y0 + 30;
-        return once('bus' + n, function () { return bus(OO); });
+        return once('bus' + n + (SEASON || ''), function () { return bus(OO); });
       } });
+    worldM(Q, OO);
     // 방 안: 늘 있는 것
     o.push({ id: 'emerg', spr: once('emerg', emergency), X: 0, Y: 54, key: 60, quiet: true });
     o.push({ id: 'gas', spr: once('gas', gasBottles), X: 87, Y: 3, key: 87 + 3 + 6, quiet: true, shadow: [4, 2, 0, 1] });
@@ -1118,6 +1417,8 @@
     if (st.autoMetro) o.push({ id: 'autoMetro', X: 102, Y: 86, key: 102 + 11 + 86 + 10, shadow: [13, 5, 2, 2], sprite: anim('auto', 4, 2400, autoMetro),
       after: function (b, p, now) { stackLight(b, p, 18, 16, 37, now, 700); } });
     if (st.lecturewall) o.push({ id: 'lecturewall', spr: once('lecture', lectureBoard), X: 70, Y: 82, key: 70 + 11 + 82 + 4, shadow: [10, 2, 2, 1] });
+    mDecoObjects(st, o);
+    mDressObjects(st, o);
     return o;
   }
   /* 액체질소 김 */
@@ -1148,7 +1449,7 @@
     var t = Math.floor(now / 120) % 3, top = ISO.proj(10, 15, 48);
     for (var i = 0; i < 3; i++) { var yy = p.y + top.y - 2 - i * 2 - t; b.px(p.x + top.x - 3 + i, yy, C.white); b.px(p.x + top.x - 2 + i, yy, C.blue3); }
   }
-  function signature(st) { return JSON.stringify(st) + (DEF._night ? 'N' : 'D'); }
+  function signature(st) { return JSON.stringify(st) + (DEF._night ? 'N' : 'D') + (SEASON || '') + (DRESS || ''); }
 
   function over(b, host, now) {
     // 공장 옥상 항공 장애등 (밤에 깜빡임)
@@ -1156,10 +1457,16 @@
       [[-300 + 300, -140 + 36, GZ + 102], [-300 + 10, -140 + 2, GZ + 78]].forEach(function (a) { var p = host.screen(a[0], a[1], a[2]); b.px(p.x, p.y, C.red2); b.px(p.x + 1, p.y, C.pink); });
     }
   }
-  function place(W, H) {
+  /* 방을 화면에 놓는 자리: 넓으면 왼쪽 패널(opt.padL)을 뺀 남은 자리 가운데(오른쪽 끝을 넘지 않게), 좁으면 가운데 */
+  function place(W, H, opt) {
     var bottom = Math.floor((RW + RD + 8) / 2) - GZ;
-    if (W >= 300) return { cx: W - 6 - (RW + 8), cy: H - 8 - bottom };
-    return { cx: Math.round(W / 2 - (RW - RD) / 2), cy: H - 6 - bottom };
+    if (W >= 300) {
+      var padL = (opt && opt.padL) || 0, mid = Math.round(padL + (W - padL) / 2 - (RW - RD) / 2);
+      return { cx: Math.min(W - 6 - (RW + 8), mid), cy: Math.min(H - 8 - bottom, Math.round(H * 0.56 - 36)) };
+    }
+    var cy = H - 6 - bottom, top = WH + 14;               // 낮은 화면: 벽 위가 잘리면 위아래 가운데로
+    if (cy - top < 0) cy = Math.round((H + top - bottom) / 2);
+    return { cx: Math.round(W / 2 - (RW - RD) / 2), cy: cy };
   }
 
   DEF.size = { w: 196, h: 196 };
@@ -1177,6 +1484,14 @@
     airIn: { X: 28, Y: 94 }, counterIn: { X: 44, Y: 94 }, counterOut: { X: 44, Y: RD + 10 }, door: { X: 10, Y: RD + 8 }
   };
   DEF.people = { suit: suit, clothes: CLOTHES, roles: Object.keys(ROLE) };
+  DEF.room = { W: RW, D: RD, GZ: GZ, WH: WH };
+  DEF.door = DEF.spots.door;
+  DEF.DECO = MDECO; DEF.decoIcon = decoIconM; DEF.decoSprite = mDecoSpr; DEF.visitor = mVisitor;
+  DEF.setSeason = function (name, host) {
+    SEASON = name || null;
+    if (host) { host.ground = new ISO.Buf(host.W, host.H); ground(host.ground, host.cx, host.cy); host.sig = ''; host.setState(host.state || {}); }
+  };
+  DEF.setDress = function (id, host) { DRESS = id || null; if (host) { host.sig = ''; host.setState(host.state || {}); } };
   DEF.parts = function () {
     var o = OUT.day, saved = DEF._night;
     DEF._night = false;
@@ -1201,8 +1516,8 @@
   /* ---------- 장면 속 생활 ---------- */
   function suitLook(role) {
     return function (pose, now) {
-      if (pose === 'sit') return suit(role, Math.floor(now / 640) % 3 === 2 ? 'sit2' : 'sit');
-      return suit(role, pose);
+      var s = pose === 'sit' ? suit(role, Math.floor(now / 640) % 3 === 2 ? 'sit2' : 'sit') : suit(role, pose);
+      return DRESS === 'audit' ? PEOPLE.withHat(s, 'w') : s;
     };
   }
   function adultLook(c) { return function (pose) { return PEOPLE.adult(c, pose === 'sit' ? 'front0' : pose); }; }
@@ -1228,6 +1543,10 @@
       Rq.Z = GZ; Rq.flip = true; Rq.shadow = [5, 2]; Rq.role = 'requester'; host.actors.push(Rq); host.requester = Rq;
     }
     var Cm = new Walker({ X: -150, Y: RD + 20, pose: 'front0', speed: 0.03, look: adultLook(CLOTHES.commuter) });
+    host._strollers = [[-160, ROAD.y1 + 40, 40, ROAD.y1 + 30, CLOTHES.commuter], [150, ROAD.y1 + 20, 260, ROAD.y1 + 70, CLOTHES.requester], [RW + 120, 20, RW + 230, 10, { hair: C.night1, Hair: C.night0, cloth: C.blue2, Cloth: C.blue1, pants: C.slate3, Pants: C.slate2 }]].map(function (r, i) {
+      var w = new Walker({ X: r[0], Y: r[1], pose: 'front0', speed: 0.022, look: adultLook(r[4]) });
+      w.Z = GZ; w.shadow = [5, 2]; w.role = 'stroll' + i; w.ends = r; w.leg = 0; w.wait = 1000 * i; host.actors.push(w); return w;
+    });
     Cm.Z = GZ; Cm.shadow = [5, 2]; Cm.role = 'commuter'; Cm.keyBias = 40; Cm.Y = RD + 26; Cm.wait = o.commuteDelay || 800; host.actors.push(Cm); host.commuter = Cm;
   };
   var CREW_PLAN = [
@@ -1249,6 +1568,11 @@
       cw.go(tx, ty, function () { cw.pose = pl.pose; cw.flip = pl.flip; cw.wait = pl.wait; if (pl.bubble) host.bubble(cw, pl.bubble, 1500); });
       cw.wait = 1e9;
     }
+    (host._strollers || []).forEach(function (w) {
+      if (w.target || w.wait > 0) return;
+      w.leg = 1 - w.leg; var e = w.ends;
+      w.go(w.leg ? e[2] : e[0], w.leg ? e[3] : e[1], function () { w.wait = 2500 + Math.random() * 3000; });
+    });
     var cm = host.commuter;
     if (cm && !cm.target && cm.wait <= 0) {
       if (cm.hidden) { cm.hidden = false; cm.X = -170; cm.Y = RD + 26; }

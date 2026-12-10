@@ -83,7 +83,7 @@
       weekMs: B.weekMs, regen: B.schoolRegen, vacRegen: 7, stageRegen: B.stageRegen, taskDue: 6,
       pendingStress: B.pendingStress * 1.5, rates: B.rates, monthBusy: B.monthBusy, overlapFrom: 4, overlapRate: 0.15,
       sickWeeks: 3, sickHp: 50, sickRegen: 12, leaveHp: B.leaveHp, leaveTo: 'sem', yearHp: 75, firstBusy: 1.4,
-      rateMul: 0.4, rateCap: 0.32, pileAt: 2, overStress: 0, overSteps: [8, 14, 20, 26], drift: { ids: ['job', 'adv'], to: 60, rate: 0.03 },
+      rateMul: 0.4, rateCap: 0.32, pileAt: 2, overStress: 0, overSteps: [4, 8, 14, 22], drift: { ids: ['job', 'adv'], to: 60, rate: 0.03 },
       missMul: 1.5, cardMul: 0.9, slots: 3, tutFx: { hp: -3, rs: 1.5 },
       low: [{ res: 'job', below: B.chaosAt, task: 'report', add: B.chaosRate }, { res: 'adv', below: B.complainAt, task: 'mail', add: B.chaosRate }]
     },
@@ -232,18 +232,20 @@
   ];
   P.GOALS = {
     m1: gl(T.adv + ' 60', function (S) { return S.res.adv; }, 60),
-    m2: gl(T.goalSubmit, function (S) { return (S.subs || 0) - (S.subs0 || 0); }, 1),
+    m2: gl(T.job + ' 62', function (S) { return S.res.job; }, 62),
     d1: gl(T.rs + ' 3' + (T.stage || '단계'), lv, 3),
     d2: gl(T.goalPub, pubY, 1),
     comp: gl(T.job + ' 60', function (S) { return S.res.job; }, 60),
     thesis: gl(T.rs + ' 4' + (T.stage || '단계'), lv, 4),
-    a1: gl(T.goalPub, pubY, 1),
-    a3: gl(T.job + ' 64', function (S) { return S.res.job; }, 64),
+    a1: gl(T.adv + ' 68', function (S) { return S.res.adv; }, 68),
+    a3: gl(T.job + ' 72', function (S) { return S.res.job; }, 72),
     a5: gl(T.rs + ' 5' + (T.stage || '단계'), lv, 5),
-    a10: gl(T.goalPub, pubY, 1)
+    a10: gl(T.job + ' 76', function (S) { return S.res.job; }, 76)
   };
   P.yearTitle = function (st) { return st.name; };
   P.yearLabel = function (y) { return y <= 6 ? (SHORT[ST.filter(function (s) { return s.year === y; }).map(function (s) { return s.id; })[0]] || '') : '+' + (y - 6); };
+  // 4차: 지갑·가게·사람·주말·행사 날·사진첩(내용은 RESEARCHER_MORE, 없으면 꺼짐)
+  P.MORE = root.RESEARCHER_MORE || null;
   root.RESEARCHER_PACK = P;
   if (isNode) module.exports = P;
 })(typeof window !== 'undefined' ? window : globalThis);

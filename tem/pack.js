@@ -67,7 +67,7 @@
       weekMs: B.weekMs, regen: 2.4, vacRegen: 0, stageRegen: B.stageRegen, taskDue: 6,
       pendingStress: B.pendingStress * 1.5, rates: (function () { var r = {}; Object.keys(B.rates).forEach(function (k) { r[k] = B.rates[k] * 0.8; }); return r; })(), monthBusy: B.monthBusy, overlapFrom: 4, overlapRate: 0.15,
       sickWeeks: 3, sickHp: 50, sickRegen: 14, leaveHp: B.leaveHp, leaveTo: 'year', yearHp: 75, firstBusy: 1.4,
-      rateMul: 0.45, rateCap: 0.3, pileAt: 2, overStress: 0, overSteps: [8, 14, 20, 26], drift: { ids: ['req', 'crew'], to: 60, rate: 0.03 },
+      rateMul: 0.45, rateCap: 0.3, pileAt: 2, overStress: 0, overSteps: [4, 8, 14, 22], drift: { ids: ['req', 'crew'], to: 60, rate: 0.03 },
       missMul: 1.5, cardMul: 1.05, slots: 3, tutFx: { hp: -3, skill: 2 },
       low: [{ res: 'req', below: B.lowReqAt, task: 'redo', add: B.lowReqRate }, { res: 'crew', below: B.lowCrewAt, task: 'handover', add: B.lowReqRate }]
     },
@@ -251,20 +251,22 @@
   P.GOALS = {
     y1: gl(T.req + ' 60', function (S) { return S.res.req; }, 60),
     y2: gl(T.skill + ' 2' + T.stage, lv, 2),
-    y3: gl(T.crew + ' 60', function (S) { return S.res.crew; }, 60),
+    y3: gl(T.crew + ' 72', function (S) { return S.res.crew; }, 72),
     y4: gl(T.goalGood.replace('{n}', 15), good, 15),
     y5: gl(T.goalCert, function (S) { return (S.certs || []).length - (S.yr.cnt0.certs || 0); }, 1),
-    y7: gl(T.skill + ' 3' + T.stage, lv, 3),
-    y10: gl(T.req + ' 65', function (S) { return S.res.req; }, 65),
-    y15: gl(T.skill + ' 4' + T.stage, lv, 4),
-    y20: gl(T.crew + ' 65', function (S) { return S.res.crew; }, 65),
-    y25: gl(T.skill + ' 5' + T.stage, lv, 5)
+    y7: gl(T.skill + ' 4' + T.stage, lv, 4),
+    y10: gl(T.req + ' 78', function (S) { return S.res.req; }, 78),
+    y15: gl(T.goalGood.replace('{n}', 15), good, 15),
+    y20: gl(T.crew + ' 86', function (S) { return S.res.crew; }, 86),
+    y25: gl(T.req + ' 86', function (S) { return S.res.req; }, 86)
   };
   P.yearTitle = function (st) { return st.year + T.year; };
   P.yearLabel = function (y) { return y + T.year; };
   P.actorsShown = function (S) { return { requester: S.tasks.some(function (t) { return t.k === 'urgent' || t.k === 'remeasure'; }) }; };
   P.night = function (S) { var sh = S && P.CAL.shift.cycle[S.w % 4]; return sh === 'night'; };
 
+  // 4차: 지갑·가게·사람·주말·행사 날·사진첩(내용은 TEM_MORE, 없으면 꺼짐)
+  P.MORE = root.TEM_MORE || null;
   root.TEM_PACK = P;
   if (isNode) module.exports = P;
 })(typeof window !== 'undefined' ? window : globalThis);

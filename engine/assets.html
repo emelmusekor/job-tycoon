@@ -53,5 +53,43 @@ h2 { font-size: 12px; color: #f5b21a; margin: 18px 0 6px; font-weight: normal; }
   }
 })();
 </script>
+<!-- 4차 그림: 새 말풍선, 꾸미기 물건 36개, 행사 날 소품 (A) -->
+<script src="scene.js"></script>
+<script src="../researcher/scene.js"></script>
+<script src="../tem/scene.js"></script>
+<script>
+(function () {
+  var out = document.getElementById('out');
+  function section(t, dark) { var h = document.createElement('h2'); h.textContent = t; out.appendChild(h); var r = document.createElement('div'); r.className = 'row'; out.appendChild(r); r.dark = dark; return r; }
+  function add(row, name, spr, sc) {
+    var d = document.createElement('div'); d.className = 'it' + (row.dark ? ' dark' : '');
+    d.appendChild(spr instanceof HTMLCanvasElement ? spr : ISO.toCanvas(spr, sc || 4));
+    var l = document.createElement('div'); l.textContent = name; d.appendChild(l); row.appendChild(d);
+  }
+  function big(cv, k) { var c = document.createElement('canvas'); c.width = cv.width * k; c.height = cv.height * k; var g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(cv, 0, 0, c.width, c.height); return c; }
+  var NEW = ['heart', 'laugh', 'cry', 'sweat', 'idea', 'angry', 'sleepy', 'music', 'cam'];
+  var r = section('새 말풍선 (2배·4배)');
+  NEW.forEach(function (k) { add(r, k + ' 2배', PEOPLE.bubble(k), 2); });
+  NEW.forEach(function (k) { add(r, k + ' 4배', PEOPLE.bubble(k), 4); });
+  r = section('행사 날 모자 (4배)');
+  ['y', 'r', 'b', 'g'].forEach(function (c, i) { add(r, '아이 모자 ' + c, PEOPLE.kid(i, i + 1, 'front0', c)); });
+  add(r, '학사모', PEOPLE.withHat(PEOPLE.teacher('front0'), 'g'));
+  if (window.TEM_SCENE) add(r, '안전모', PEOPLE.withHat(TEM_SCENE.people.suit('leader', 'front0'), 'w'));
+  var MODES = [['교사', window.TEACHER_SCENE, ['sports', 'trip', 'fest', 'grad']], ['연구자', window.RESEARCHER_SCENE, ['conf', 'defense', 'grad']], ['분석실', window.TEM_SCENE, ['audit', 'contest', 'award']]];
+  MODES.forEach(function (m) {
+    var D = m[1]; if (!D || !D.DECO) return;
+    r = section(m[0] + ' 꾸미기 물건 12개 (4배, 아래는 24×24 아이콘 2배)');
+    Object.keys(D.DECO).forEach(function (id) { var s = D.decoSprite(id); if (s) add(r, id, s, 4); });
+    r = section(m[0] + ' 꾸미기 아이콘', true);
+    Object.keys(D.DECO).forEach(function (id) { add(r, id, big(D.decoIcon(id), 2)); });
+    r = section(m[0] + ' 행사 날 소품 (2배)');
+    m[2].forEach(function (d) {
+      D.setDress(d, null);
+      D.objects({}).filter(function (o) { return /^dress_/.test(o.id) && o.spr; }).forEach(function (o) { add(r, d + ' ' + o.id.slice(6), o.spr, 2); });
+    });
+    D.setDress(null, null);
+  });
+})();
+</script>
 </body>
 </html>

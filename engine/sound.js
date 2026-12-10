@@ -19,7 +19,10 @@
     good: function () { note(523, 0, 0.06); note(784, 0.07, 0.09); },
     bad: function () { note(311, 0, 0.09, 'square', 0.05); note(233, 0.1, 0.14, 'square', 0.05); },
     year: function () { [523, 659, 784, 1047].forEach(function (f, i) { note(f, i * 0.09, 0.08, 'square', 0.05); }); note(784, 0.4, 0.22, 'triangle', 0.06); },
-    page: function () { note(1200, 0, 0.02, 'square', 0.025); }
+    page: function () { note(1200, 0, 0.02, 'square', 0.025); },
+    coin: function () { note(988, 0, 0.05, 'square', 0.045); note(1319, 0.06, 0.12, 'square', 0.045); },
+    cam: function () { note(2400, 0, 0.015, 'square', 0.03); note(180, 0.03, 0.05, 'triangle', 0.07, 90); note(1800, 0.12, 0.02, 'square', 0.02); },
+    weekend: function () { [392, 494, 587].forEach(function (f, i) { note(f, i * 0.08, 0.1, 'triangle', 0.07); }); }
   };
   root.SFX = {
     play: function (k) { if (!on || !SONGS[k]) return; try { SONGS[k](); } catch (e) {} },
