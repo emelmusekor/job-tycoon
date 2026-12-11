@@ -57,6 +57,15 @@ body, #dialog, #left, .crossbox, .endbox, .skipbox, .titlebox { word-break: keep
 #speed .btn.on { background: #2b6249; box-shadow: inset 2px 2px 0 #4a8a5c, inset -2px -2px 0 #1b4638; }
 #speed .btn.pause.on { background: var(--amber); color: var(--amber-ink); box-shadow: inset 2px 2px 0 var(--amber-hi), inset -2px -2px 0 var(--amber-lo); }
 #speed .cyc { display: none; }
+/* 자동 진행 단추: 꺼지면 청회색 "자동", 켜지면 호박색 "자동 켬". 안내 중에는 흐리게 */
+#speed .btn.auto { min-width: 64px; }
+#speed .btn.auto.on { background: var(--amber); color: var(--amber-ink); border-color: var(--amber-ink); box-shadow: inset 2px 2px 0 var(--amber-hi), inset -2px -2px 0 var(--amber-lo); }
+#speed .btn.auto:disabled { opacity: .4; cursor: default; }
+#speed .btn.auto.blink { animation: autoBlink .4s steps(2) 4; }
+@keyframes autoBlink { 50% { background: var(--amber); color: var(--amber-ink); } }
+/* 자동으로 처리되는 카드: 단추가 눌린 모습 */
+.task.pressed { outline: 2px solid var(--amber); }
+.task .btn.press { background: var(--amber); color: var(--amber-ink); transform: translate(1px, 1px); box-shadow: inset 2px 2px 0 var(--amber-lo), inset -2px -2px 0 var(--amber-hi); }
 #top.compact .stat .l { display: none; }
 #top.compact .stat.hp .l { display: inline; }
 
@@ -400,3 +409,11 @@ body.ui2 #top, body.ui2 #side, body.ui2 #left, body.ui2 #news, body.ui2 #dialog,
 /* 가게에서 산 물건이 방에 놓이는 모습을 1초쯤 보는 동안 가게 창과 가림막을 걷는다 */
 #dialog.peek { opacity: .12; pointer-events: none; transition: opacity .2s; }
 body.peeking #veil { opacity: 0; transition: opacity .2s; }
+/* 좁은 휴대폰(400 이하): Ⅱ·▶·자동 셋과 날짜가 한 줄에 들어가게 단추 여백과 날짜 글자를 줄인다 */
+@media (max-width: 400px) {
+  #speed { gap: 4px; }
+  #speed .btn { padding: 4px 5px; }
+  #speed .cyc { min-width: 54px; }
+  #speed .btn.auto { min-width: 52px; }
+  #top .when { font-size: 16px; }
+}

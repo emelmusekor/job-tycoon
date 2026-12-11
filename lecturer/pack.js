@@ -72,7 +72,7 @@
       pendingStress: B.pendingStress * 1.5, rates: (function () { var r = {}; Object.keys(B.rates).forEach(function (k) { r[k] = B.rates[k] * 0.8; }); return r; })(), monthBusy: B.monthBusy,
       overlapFrom: 4, overlapRate: 0.15,
       sickWeeks: D.COLLAPSE.sickWeeks || 3, sickHp: B.sickHp, sickRegen: 14, sickCoin: D.COLLAPSE.sickCoin, leaveHp: B.leaveHp, leaveTo: 'sem', yearHp: 75, firstBusy: 1.4,
-      rateMul: 0.45, rateCap: 0.3, pileAt: 2, overStress: 0, overSteps: [3, 7, 13, 21], drift: { ids: ['req', 'stu'], to: 60, rate: 0.03 },
+      rateMul: 0.45, rateCap: 0.3, pileAt: 2, overStress: 0, overSteps: [3, 7, 13, 21], autoWait: 1, autoGood: 70, drift: { ids: ['req', 'stu'], to: 60, rate: 0.03 },
       missMul: 1.5, cardMul: 1.05, slots: 3, tutFx: { hp: -3, skill: 2 },
       low: [{ res: 'req', below: B.lowReqAt, task: 'contact', add: B.lowReqRate }, { res: 'stu', below: B.lowStuAt, task: 'ask', add: B.lowReqRate }]
     },

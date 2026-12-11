@@ -22,7 +22,7 @@
   };
 
   /* 위 띠: when = {sub, text}, stats = [{id, icon, label, val, max, bar, fmt, bad}] */
-  UI.top = function (when, stats, speed, lastSp) {
+  UI.top = function (when, stats, speed, lastSp, auto) {
     UI.$('top').querySelector('.when').innerHTML = (when.sub ? '<small>' + esc(when.sub) + '</small>' : '') + esc(when.text);
     var box = UI.$('stats'); box.innerHTML = '';
     stats.forEach(function (s) {
@@ -42,6 +42,11 @@
     });
     // 휴대폰: 멈춤 하나와 ▶ 단추 하나. 흐르는 중에 누르면 1×→3×→8× 로 바뀌고, 멈춘 동안 누르면 멈추기 전 속도 그대로 다시 흐른다
     var ls = lastSp || 1, nx = { 1: 3, 3: 8, 8: 1 }[speed] || 1, c = el('button', 'btn dark cyc' + (speed > 0 ? ' on' : ''), '▶ ' + (speed > 0 ? speed : ls) + '×'); c.dataset.speed = String(speed > 0 ? nx : ls); sp.appendChild(c);
+    // 자동 진행: 할 일 카드만 대신 처리한다. 켜면 호박색으로 채워지고 "자동 켬"
+    if (auto) {
+      var a = el('button', 'btn dark auto' + (auto.on ? ' on' : '') + (auto.blink ? ' blink' : ''), auto.on ? auto.onText : auto.text);
+      a.dataset.auto = '1'; a.title = auto.text + ' (A)'; if (auto.off) a.disabled = true; sp.appendChild(a);
+    }
   };
   /* 왼쪽 단추: [{id, icon, label, dot, on}] */
   UI.nav = function (items) {

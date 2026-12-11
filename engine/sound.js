@@ -22,6 +22,8 @@
     page: function () { note(1200, 0, 0.02, 'square', 0.025); },
     coin: function () { note(988, 0, 0.05, 'square', 0.045); note(1319, 0.06, 0.12, 'square', 0.045); },
     cam: function () { note(2400, 0, 0.015, 'square', 0.03); note(180, 0.03, 0.05, 'triangle', 0.07, 90); note(1800, 0.12, 0.02, 'square', 0.02); },
+    soft: function () { note(523, 0, 0.05, 'square', 0.02); note(784, 0.06, 0.07, 'square', 0.02); }, // 자동으로 처리할 때 작게
+    softQ: function () { note(440, 0, 0.05, 'triangle', 0.03); },
     weekend: function () { [392, 494, 587].forEach(function (f, i) { note(f, i * 0.08, 0.1, 'triangle', 0.07); }); }
   };
   root.SFX = {

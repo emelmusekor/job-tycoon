@@ -83,7 +83,7 @@
       weekMs: B.weekMs, regen: B.schoolRegen, vacRegen: 7, stageRegen: B.stageRegen, taskDue: 6,
       pendingStress: B.pendingStress * 1.5, rates: B.rates, monthBusy: B.monthBusy, overlapFrom: 4, overlapRate: 0.15,
       sickWeeks: 3, sickHp: 50, sickRegen: 12, leaveHp: B.leaveHp, leaveTo: 'sem', yearHp: 75, firstBusy: 1.4,
-      rateMul: 0.4, rateCap: 0.32, pileAt: 2, overStress: 0, overSteps: [4, 8, 14, 22], drift: { ids: ['job', 'adv'], to: 60, rate: 0.03 },
+      rateMul: 0.4, rateCap: 0.32, pileAt: 2, overStress: 0, overSteps: [4, 8, 14, 22], autoWait: 1, autoGood: 50, drift: { ids: ['job', 'adv'], to: 60, rate: 0.03 },
       missMul: 1.5, cardMul: 0.9, slots: 3, tutFx: { hp: -3, rs: 1.5 },
       low: [{ res: 'job', below: B.chaosAt, task: 'report', add: B.chaosRate }, { res: 'adv', below: B.complainAt, task: 'mail', add: B.chaosRate }]
     },

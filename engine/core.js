@@ -575,6 +575,16 @@
   }
 
   /* ---------- 창(대기열) ---------- */
+  /* 자동 진행: 이번 주에 대신 처리할 할 일 하나. 온 지 autoWait 주가 지난 일 가운데 마감이 가까운 것부터.
+     체력이 autoGood 이상이면 제대로, autoQuick 이상이면 빨리, 그 아래면 손대지 않는다. 고르는 창은 사람 몫이다. */
+  function autoPick(P, S) {
+    if (!S.auto || S.queue.length || S.ended || S.sick || tutOn(P, S)) return null;
+    var B = P.BAL, wait = B.autoWait === undefined ? 1 : B.autoWait, hp = S.res[hpId(P)];
+    var mode = hp >= (B.autoGood || 50) ? 'good' : hp >= (B.autoQuick || 25) ? 'quick' : null;
+    if (!mode) return null;
+    var c = S.tasks.filter(function (t) { return t.over || t.due - t.left > wait; }).sort(function (a, b) { return a.left - b.left || a.id - b.id; })[0];
+    return c ? { id: c.id, mode: mode } : null;
+  }
   function head(S) { return S.queue[0] || null; }
   function lookup(P, S, q) {
     if (q.kind === 'dilemma') return find(P.DILEMMAS, q.id);
@@ -807,7 +817,7 @@
   }
 
   var FPCore = {
-    newGame: newGame, tick: tick, answer: answer, head: head, lookup: lookup, doTask: doTask, tutStep: tutStep,
+    newGame: newGame, tick: tick, answer: answer, head: head, lookup: lookup, doTask: doTask, autoPick: autoPick, tutStep: tutStep,
     taskCost: taskCost, cardCost: cardCost, availableCards: availableCards, mods: mods, level: level, month: month,
     isVac: isVac, shiftOf: shiftOf, semIdx: semIdx, dateText: dateText, fxText: fxText, choicePreview: choicePreview,
     yearEndInfo: yearEndInfo, skipInfo: skipInfo, summary: summary, api: api, hpId: hpId, lvRes: lvRes, find: find,

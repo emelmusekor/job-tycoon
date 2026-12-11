@@ -89,7 +89,7 @@
       pendingStress: B.pendingStress * 1.2, rates: B.rates, monthBusy: B.monthBusy, overlapFrom: 4, overlapRate: 0.15,
       sickWeeks: 3, sickHp: 50, sickRegen: 12, leaveHp: B.leaveHp, leaveTo: 'year', yearHp: 75, firstBusy: 1.4,
       // 사람 속도(1× 한 주 2.5초)에 맞춘 값: 일은 한 주 0.32개 안팎, 한 주에 하나까지, 마감 지난 일은 처리할 때까지 매주 무겁다
-      rateMul: 0.4, rateCap: 0.32, pileAt: 2, overStress: 0, overSteps: [4, 8, 14, 22], drift: { ids: ['kid', 'par', 'staff'], to: 60, rate: 0.03 },
+      rateMul: 0.4, rateCap: 0.32, pileAt: 2, overStress: 0, overSteps: [4, 8, 14, 22], autoWait: 3, autoGood: 80, drift: { ids: ['kid', 'par', 'staff'], to: 60, rate: 0.03 },
       missMul: 1.5, cardMul: 0.9, slots: 3, tutFx: { hp: -3, skill: 2 },
       low: [{ res: 'kid', below: B.chaosAt, task: 'guide', add: B.chaosRate }, { res: 'par', below: B.complainAt, task: 'parent', add: B.chaosRate }]
     },
